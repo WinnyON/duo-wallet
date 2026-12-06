@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'core/catalog/brand_catalog.dart';
 import 'core/db/tables/tables.dart';
 import 'core/domain/profile_photo.dart';
 import 'core/l10n/generated/app_localizations.dart';
@@ -75,12 +76,18 @@ abstract final class Motion {
   /// Entrances & press feedback: starts fast, feels instant.
   static const easeOut = Cubic(0.23, 1, 0.32, 1);
 
+  /// On-screen morphing & movement.
+  static const easeInOut = Cubic(0.77, 0, 0.175, 1);
+
   /// iOS-like sheet curve (Ionic) and its mirror for the exit.
   static const drawer = Cubic(0.32, 0.72, 0, 1);
   static const drawerExit = Cubic(1, 0, 0.68, 0.28);
 
   static const press = Duration(milliseconds: 140);
   static const page = Duration(milliseconds: 180);
+  static const entrance = Duration(milliseconds: 220);
+  static const number = Duration(milliseconds: 240);
+  static const progress = Duration(milliseconds: 260);
 
   /// Bottom sheets: deliberate in, snappy out.
   static const sheet = AnimationStyle(
@@ -819,7 +826,7 @@ class DuoCard extends StatelessWidget {
         ),
       );
     }
-    return Padding(
+    final card = Padding(
       padding: margin,
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -845,6 +852,7 @@ class DuoCard extends StatelessWidget {
         ),
       ),
     );
+    return onTap == null ? card : DuoTapScale(child: card);
   }
 }
 
@@ -998,7 +1006,10 @@ class DuoMoneyRow extends StatelessWidget {
     );
 
     if (onTap == null) return rowContent;
-    return InkWell(onTap: onTap, child: rowContent);
+    return DuoTapScale(
+      pressedScale: 0.988,
+      child: InkWell(onTap: onTap, child: rowContent),
+    );
   }
 }
 
@@ -1342,7 +1353,9 @@ class DuoIconBox extends StatelessWidget {
   }
 }
 
-/// Category or merchant tinted circle avatar for scannable transaction & merchant lists.
+/// Category, account, or merchant avatar: renders official brand logos when
+/// recognized, bespoke generated 3D place icons for categories/accounts, and
+/// crisp vector or monogram fallbacks otherwise.
 class MerchantAvatar extends StatelessWidget {
   const MerchantAvatar({
     super.key,
@@ -1351,6 +1364,9 @@ class MerchantAvatar extends StatelessWidget {
     this.icon,
     this.customColor,
     this.size = 40,
+    this.brandKind,
+    this.assetPath,
+    this.use3DIcon = true,
   });
 
   final String? name;
@@ -1358,6 +1374,9 @@ class MerchantAvatar extends StatelessWidget {
   final IconData? icon;
   final Color? customColor;
   final double size;
+  final BrandKind? brandKind;
+  final String? assetPath;
+  final bool use3DIcon;
 
   static String _monogram(String text) {
     final cleaned = text.trim();
@@ -1369,12 +1388,76 @@ class MerchantAvatar extends StatelessWidget {
     return cleaned.substring(0, cleaned.length >= 2 ? 2 : 1).toUpperCase();
   }
 
+  static String? _assetFromIcon(IconData? icon) {
+    if (icon == null) return null;
+    if (icon == Icons.shopping_basket_outlined) {
+      return 'assets/icons/groceries.png';
+    }
+    if (icon == Icons.home_outlined) return 'assets/icons/housing.png';
+    if (icon == Icons.bolt_outlined) return 'assets/icons/utilities.png';
+    if (icon == Icons.restaurant_outlined) return 'assets/icons/dining.png';
+    if (icon == Icons.directions_car_outlined) {
+      return 'assets/icons/transport.png';
+    }
+    if (icon == Icons.favorite_border_rounded) return 'assets/icons/health.png';
+    if (icon == Icons.celebration_outlined ||
+        icon == Icons.movie_outlined ||
+        icon == Icons.card_giftcard_outlined) {
+      return 'assets/icons/entertainment.png';
+    }
+    if (icon == Icons.payments_outlined) return 'assets/icons/salary.png';
+    if (icon == Icons.savings_outlined) return 'assets/icons/savings.png';
+    if (icon == Icons.account_balance_outlined) return 'assets/icons/bank.png';
+    if (icon == Icons.credit_card_outlined) return 'assets/icons/card.png';
+    if (icon == Icons.account_balance_wallet_outlined) {
+      return 'assets/icons/cash.png';
+    }
+    if (icon == Icons.flight_outlined) return 'assets/icons/travel.png';
+    if (icon == Icons.trending_up_rounded) {
+      return 'assets/icons/investment.png';
+    }
+    if (icon == Icons.shopping_bag_outlined) return 'assets/icons/shopping.png';
+    if (icon == Icons.autorenew_rounded) {
+      return 'assets/icons/subscriptions.png';
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final duo = context.duo;
     final fg = customColor ?? duo.info;
     final bg = fg.withValues(alpha: 0.11);
 
+    // 1. Official bank or merchant logo badge if matched by name
+    if (name != null && name!.trim().isNotEmpty) {
+      final matched = brandKind == BrandKind.bank
+          ? BrandCatalog.matchBank(name)
+          : brandKind == BrandKind.merchant
+              ? BrandCatalog.matchMerchant(name)
+              : (BrandCatalog.matchMerchant(name) ??
+                  BrandCatalog.matchBank(name));
+      if (matched != null) {
+        return BrandLogoBadge(brand: matched, size: size);
+      }
+    }
+
+    // 2. Bespoke generated 3D icon for categories & money places
+    final resolvedAsset = assetPath ??
+        (use3DIcon
+            ? (CustomPlaceIcons.assetForCategoryKey(category) ??
+                _assetFromIcon(icon))
+            : null);
+    if (resolvedAsset != null) {
+      return Custom3DIconBadge(
+        assetPath: resolvedAsset,
+        tintColor: fg,
+        fallbackIcon: icon ?? Icons.category_outlined,
+        size: size,
+      );
+    }
+
+    // 3. Clean tinted vector icon
     if (icon != null) {
       return Container(
         width: size,
@@ -1388,6 +1471,7 @@ class MerchantAvatar extends StatelessWidget {
       );
     }
 
+    // 4. Monogram fallback
     final label = name?.trim().isNotEmpty == true ? name! : (category ?? 'Tx');
     return Container(
       width: size,
@@ -1417,7 +1501,7 @@ class UserAvatar extends StatelessWidget {
     this.avatarType = 'man',
     this.avatarUrl,
     this.name,
-    this.size = 36,
+    this.size = 44,
     this.color,
   });
 
@@ -1488,7 +1572,7 @@ class UserAvatar extends StatelessWidget {
   }
 }
 
-/// Smooth capsule progress bar.
+/// Smooth animated capsule progress bar (GPU-friendly, respects reduced motion).
 class DuoProgressBar extends StatelessWidget {
   const DuoProgressBar({
     super.key,
@@ -1510,22 +1594,177 @@ class DuoProgressBar extends StatelessWidget {
     final barColor = color ?? duo.positive;
     final trackColor = backgroundColor ?? duo.hairline;
     final clamped = progress.clamp(0.0, 1.0);
+    final reduce = MediaQuery.disableAnimationsOf(context);
 
-    return Container(
-      height: height,
-      decoration: BoxDecoration(
-        color: trackColor,
-        borderRadius: BorderRadius.circular(height / 2),
-      ),
-      alignment: Alignment.centerLeft,
-      child: FractionallySizedBox(
-        widthFactor: clamped,
-        child: Container(
+    Widget buildBar(double factor) => Container(
+          height: height,
           decoration: BoxDecoration(
-            color: barColor,
+            color: trackColor,
             borderRadius: BorderRadius.circular(height / 2),
           ),
+          alignment: Alignment.centerLeft,
+          child: FractionallySizedBox(
+            widthFactor: factor,
+            child: Container(
+              decoration: BoxDecoration(
+                color: barColor,
+                borderRadius: BorderRadius.circular(height / 2),
+              ),
+            ),
+          ),
+        );
+
+    if (reduce) return buildBar(clamped);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: clamped),
+      duration: Motion.progress,
+      curve: Motion.easeOut,
+      builder: (_, value, __) => buildBar(value),
+    );
+  }
+}
+
+/// Tactile press-scale wrapper (`1.0 -> 0.985`, `140ms`, `Motion.easeOut`).
+/// Respects reduced motion and preserves child InkWell/focus semantics.
+class DuoTapScale extends StatefulWidget {
+  const DuoTapScale({
+    super.key,
+    required this.child,
+    this.enabled = true,
+    this.pressedScale = 0.982,
+  });
+
+  final Widget child;
+  final bool enabled;
+  final double pressedScale;
+
+  @override
+  State<DuoTapScale> createState() => _DuoTapScaleState();
+}
+
+class _DuoTapScaleState extends State<DuoTapScale> {
+  bool _down = false;
+
+  void _setDown(bool value) {
+    if (_down == value || !mounted) return;
+    setState(() => _down = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled || MediaQuery.disableAnimationsOf(context)) {
+      return widget.child;
+    }
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _setDown(true),
+      onPointerUp: (_) => _setDown(false),
+      onPointerCancel: (_) => _setDown(false),
+      child: AnimatedScale(
+        scale: _down ? widget.pressedScale : 1.0,
+        duration: Motion.press,
+        curve: Motion.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Subtle GPU-composited entrance animation (`opacity` + `translateY(8)` +
+/// `scale(0.98 -> 1.0)`) with optional stagger index. Instant under reduced motion.
+class DuoEntrance extends StatefulWidget {
+  const DuoEntrance({
+    super.key,
+    required this.child,
+    this.index = 0,
+  });
+
+  final Widget child;
+  final int index;
+
+  @override
+  State<DuoEntrance> createState() => _DuoEntranceState();
+}
+
+class _DuoEntranceState extends State<DuoEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _curved;
+
+  @override
+  void initState() {
+    super.initState();
+    final delayMs = (widget.index * 35).clamp(0, 140);
+    final totalMs = Motion.entrance.inMilliseconds + delayMs;
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: totalMs),
+    );
+    final start = delayMs / totalMs;
+    _curved = CurvedAnimation(
+      parent: _ctrl,
+      curve: Interval(start, 1.0, curve: Motion.easeOut),
+    );
+    _ctrl.forward();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
+    return AnimatedBuilder(
+      animation: _curved,
+      child: widget.child,
+      builder: (context, child) {
+        final t = _curved.value;
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, (1 - t) * 8),
+            child: Transform.scale(
+              scale: 0.98 + 0.02 * t,
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Smooth `180ms` pop-in switcher for live brand logo previews when picking a bank or merchant.
+class AnimatedBrandAvatar extends StatelessWidget {
+  const AnimatedBrandAvatar({
+    super.key,
+    required this.child,
+    required this.transitionKey,
+  });
+
+  final Widget child;
+  final Object transitionKey;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return AnimatedSwitcher(
+      duration: Motion.page,
+      switchInCurve: Motion.easeOut,
+      switchOutCurve: Motion.easeOut,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.92, end: 1.0).animate(animation),
+          child: child,
         ),
+      ),
+      child: KeyedSubtree(
+        key: ValueKey(transitionKey),
+        child: child,
       ),
     );
   }

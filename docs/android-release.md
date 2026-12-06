@@ -1,3 +1,14 @@
+# Android v1.0.0-beta.11
+
+Adds an offline catalog of 88 Hungarian, European, and global banks & merchants (OTP Bank, Revolut, Wise, K&H, Erste, MBH, Raiffeisen, MÁK/PMÁP, Lidl, Aldi, Spar, Wolt, Foodora, MVM Next, Telekom, MOL, IKEA, Netflix, Spotify, and more) with official brand logo badges, searchable pickers in Add Account and Quick Add Transaction, automatic category matching, and automatic brand recognition across all ledgers.
+
+Replaces generic icons with 16 custom-generated tactile 3D place and category icons (`app/assets/icons/*.png`), replaces the Dashboard date/greeting header with a pinned always-visible top bar showing a live Total Balance pill and quick Search, and adds reduced-motion-safe micro-animations (tactile press scaling, animated progress bars, tabular number transitions, staggered card entrances, and animated navigation pill).
+
+- Static analysis clean (`flutter analyze`: 0 issues). 89 tests passed, with one opt-in live-backend test skipped.
+- Version code 11 (`1.0.0-beta.11+11`), application ID `com.duowallet.app`; signed with existing release certificate (`461e7e571415bb4e25d21c05ea062937a41a6f8721ae056b4340f64ac872c72c`) and production configuration.
+- APK SHA-256: `f332b891683bb49f825992d7bd58c3e6b602457147017c2030790a3d30d0f982`.
+- Physical-device installation and live sync still require user verification.
+
 # Android v1.0.0-beta.10
 
 Comprehensive UI/UX redesign modeled on modern personal and couples finance apps (layered light surfaces `#F4F6FA` canvas / `#FFFFFF` bordered cards / `#EFF3F8` inset wells, right-aligned tabular figures, left-anchored tinted category and account icons, clean pill filters and bottom navigation active indicator).

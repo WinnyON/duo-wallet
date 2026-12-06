@@ -538,6 +538,11 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
                   children: [
                     Row(children: [
                       MerchantAvatar(
+                        name: rule.title,
+                        category: cat?.icon,
+                        assetPath: cat?.icon != null
+                            ? null
+                            : 'assets/icons/subscriptions.png',
                         icon: categoryIconFor(cat?.icon,
                             fallbackKind: TxnKind.expense),
                         customColor: accent,

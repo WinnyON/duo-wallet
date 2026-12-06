@@ -234,6 +234,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           DateFormat.yMMMd(locale).format(t.occurredOn);
                       return DuoMoneyRow(
                         leading: MerchantAvatar(
+                          name: t.merchant,
+                          category: cat?.icon,
                           icon: categoryIconFor(cat?.icon, fallbackKind: t.kind),
                           customColor: parseHexColor(cat?.color, duo.icon),
                           size: 40,

@@ -403,9 +403,31 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                   children: [
                     Row(children: [
                       MerchantAvatar(
+                        assetPath: () {
+                          final lower = g.name.toLowerCase();
+                          if (lower.contains('vacation') ||
+                              lower.contains('trip') ||
+                              lower.contains('travel') ||
+                              lower.contains('nyaral') ||
+                              lower.contains('utaz')) {
+                            return 'assets/icons/travel.png';
+                          }
+                          if (lower.contains('home') ||
+                              lower.contains('house') ||
+                              lower.contains('lak') ||
+                              lower.contains('ház')) {
+                            return 'assets/icons/housing.png';
+                          }
+                          if (lower.contains('car') ||
+                              lower.contains('auto') ||
+                              lower.contains('autó')) {
+                            return 'assets/icons/transport.png';
+                          }
+                          return 'assets/icons/savings.png';
+                        }(),
                         icon: Icons.flag_outlined,
                         customColor: duo.positive,
-                        size: 38,
+                        size: 40,
                       ),
                       const SizedBox(width: 12),
                       Expanded(

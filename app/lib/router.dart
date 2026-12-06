@@ -336,23 +336,37 @@ class AppShell extends ConsumerWidget {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Container(
+                              AnimatedContainer(
+                                duration: MediaQuery.disableAnimationsOf(context)
+                                    ? Duration.zero
+                                    : Motion.page,
+                                curve: Motion.easeOut,
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 14, vertical: 4),
                                 decoration: BoxDecoration(
                                   color: isTabRoute && i == selectedIdx
-                                      ? scheme.primary.withValues(alpha: 0.11)
+                                      ? scheme.primary.withValues(alpha: 0.12)
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(999),
                                 ),
-                                child: Icon(
-                                  isTabRoute && i == selectedIdx
-                                      ? items[i].activeIcon
-                                      : items[i].icon,
-                                  size: 22,
-                                  color: isTabRoute && i == selectedIdx
-                                      ? scheme.primary
-                                      : duo.muted,
+                                child: AnimatedScale(
+                                  scale: isTabRoute && i == selectedIdx
+                                      ? 1.06
+                                      : 1.0,
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                          ? Duration.zero
+                                          : Motion.page,
+                                  curve: Motion.easeOut,
+                                  child: Icon(
+                                    isTabRoute && i == selectedIdx
+                                        ? items[i].activeIcon
+                                        : items[i].icon,
+                                    size: 22,
+                                    color: isTabRoute && i == selectedIdx
+                                        ? scheme.primary
+                                        : duo.muted,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 3),

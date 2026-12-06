@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:duo_wallet/app.dart';
+import 'package:duo_wallet/core/catalog/brand_catalog.dart';
 import 'package:duo_wallet/core/db/app_database.dart';
 import 'package:duo_wallet/router.dart';
 import 'package:duo_wallet/features/transactions/presentation/transactions_screen.dart';
@@ -118,6 +119,15 @@ void main() {
             child:
                 RepaintBoundary(key: boundary, child: const DuoWalletApp())));
         await pumpUi(tester);
+        if (capture) {
+          await tester.runAsync(() async {
+            final ctx = boundary.currentContext!;
+            for (final asset in CustomPlaceIcons.allAssets) {
+              await precacheImage(AssetImage(asset), ctx);
+            }
+          });
+          await pumpUi(tester);
+        }
         for (final route in auditRoutes) {
           container.read(appRouterProvider).go(route);
           await pumpUi(tester);

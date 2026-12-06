@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/auth/backend_session.dart';
+import '../../../core/catalog/brand_catalog.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/db/tables/tables.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
@@ -90,6 +91,11 @@ class AccountsScreen extends ConsumerStatefulWidget {
                   type == AccountType.savings || type == AccountType.deposit;
               final invalid =
                   l10n.t('Enter a valid number.', 'Adj meg érvényes számot.');
+              final matchedBank = BrandCatalog.matchBank(name.text);
+              final previewAsset = CustomPlaceIcons.assetForAccountType(
+                type,
+                isCommon: ownership == AccountOwnership.common,
+              );
               return PopScope(
                   canPop: false,
                   onPopInvokedWithResult: (didPop, _) {
@@ -100,20 +106,59 @@ class AccountsScreen extends ConsumerStatefulWidget {
                       title: Text(existing == null
                           ? l10n.t('New account', 'Új számla')
                           : l10n.t('Edit account', 'Számla szerkesztése')),
-                      content: Form(
-                          key: form,
-                          child:
-                              Column(mainAxisSize: MainAxisSize.min, children: [
-                            TextFormField(
-                                controller: name,
-                                focusNode: nameFocus,
-                                decoration: InputDecoration(
-                                    labelText:
-                                        l10n.t('Account name', 'Számla neve')),
-                                validator: (v) => v == null || v.trim().isEmpty
-                                    ? l10n.t('Enter a name.', 'Adj meg nevet.')
-                                    : null),
-                            const SizedBox(height: 12),
+                      content: SizedBox(
+                        width: 360,
+                        child: Form(
+                            key: form,
+                            child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                              Row(children: [
+                                AnimatedBrandAvatar(
+                                  transitionKey:
+                                      matchedBank?.id ?? previewAsset,
+                                  child: MerchantAvatar(
+                                    name: name.text,
+                                    brandKind: BrandKind.bank,
+                                    assetPath: previewAsset,
+                                    customColor:
+                                        Theme.of(ctx).colorScheme.primary,
+                                    size: 44,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: TextFormField(
+                                      controller: name,
+                                      focusNode: nameFocus,
+                                      onChanged: (_) => update(() {}),
+                                      decoration: InputDecoration(
+                                          labelText: l10n.t(
+                                              'Account name', 'Számla neve')),
+                                      validator: (v) =>
+                                          v == null || v.trim().isEmpty
+                                              ? l10n.t('Enter a name.',
+                                                  'Adj meg nevet.')
+                                              : null),
+                                ),
+                              ]),
+                              const SizedBox(height: 10),
+                              BrandQuickPicker(
+                                kind: BrandKind.bank,
+                                selectedName: name.text,
+                                onSelected: (brand) => update(() {
+                                  name.text = brand.name;
+                                  if (existing == null) {
+                                    type = brand.defaultAccountType;
+                                    if (!linked &&
+                                        brand.defaultCurrency != null) {
+                                      currency = brand.defaultCurrency!;
+                                    }
+                                  }
+                                }),
+                              ),
+                              const SizedBox(height: 12),
                             DropdownButtonFormField<AccountOwnership>(
                                 isExpanded: true,
                                 initialValue: ownership,
@@ -237,7 +282,7 @@ class AccountsScreen extends ConsumerStatefulWidget {
                                         : null;
                                   }),
                             ],
-                          ])),
+                          ]))),
                       actions: [
                         TextButton(
                             onPressed: () => close(ctx),
@@ -592,6 +637,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
           children: [
             DuoMoneyRow(
               leading: MerchantAvatar(
+                name: account.name,
+                brandKind: BrandKind.bank,
+                assetPath: CustomPlaceIcons.assetForAccount(account),
                 icon: iconFor(account),
                 customColor: colorFor(account),
                 size: 40,

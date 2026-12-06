@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/catalog/brand_catalog.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/db/tables/tables.dart';
 import '../../../core/domain/splits.dart';
@@ -456,6 +457,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                         child: DuoMoneyRow(
                           padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
                           leading: MerchantAvatar(
+                            name: t.merchant,
+                            brandKind: BrandKind.merchant,
+                            category: category?.icon,
                             icon: categoryIconFor(category?.icon,
                                 fallbackKind: t.kind),
                             customColor: accent,
@@ -678,6 +682,9 @@ Future<void> showTransactionDetails(
                       const SizedBox(height: 12),
                       Row(children: [
                         MerchantAvatar(
+                          name: transaction.merchant,
+                          brandKind: BrandKind.merchant,
+                          category: category?.icon,
                           icon: categoryIconFor(category?.icon,
                               fallbackKind: transaction.kind),
                           customColor: accent,
@@ -1204,6 +1211,102 @@ class _QuickAddTransactionSheetState
                             );
                           }),
                           const SizedBox(height: 12),
+                          Builder(builder: (context) {
+                            final matchedBrand =
+                                BrandCatalog.matchMerchant(_merchantCtrl.text);
+                            final activeCat = categories
+                                .where((c) => c.id == _categoryId)
+                                .firstOrNull;
+                            final typedSuggestions =
+                                _merchantCtrl.text.trim().isEmpty
+                                    ? const <BrandEntry>[]
+                                    : BrandCatalog.search(
+                                        BrandKind.merchant,
+                                        _merchantCtrl.text,
+                                        limit: 4,
+                                      )
+                                        .where((b) =>
+                                            b.name.toLowerCase() !=
+                                            _merchantCtrl.text
+                                                .trim()
+                                                .toLowerCase())
+                                        .toList();
+                            void selectBrand(BrandEntry brand) {
+                              setState(() {
+                                _merchantCtrl.text = brand.name;
+                                final catId = BrandCatalog.resolveCategoryId(
+                                    brand, categories);
+                                if (catId != null) _categoryId = catId;
+                              });
+                            }
+
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(children: [
+                                  AnimatedBrandAvatar(
+                                    transitionKey: matchedBrand?.id ??
+                                        activeCat?.icon ??
+                                        _kind.name,
+                                    child: MerchantAvatar(
+                                      name: _merchantCtrl.text,
+                                      brandKind: BrandKind.merchant,
+                                      category: activeCat?.icon,
+                                      icon: categoryIconFor(activeCat?.icon,
+                                          fallbackKind: _kind),
+                                      customColor: parseHexColor(
+                                          activeCat?.color,
+                                          Theme.of(context)
+                                              .colorScheme
+                                              .primary),
+                                      size: 42,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: _merchantCtrl,
+                                      onChanged: (_) => setState(() {}),
+                                      decoration: InputDecoration(
+                                        labelText: l10n.t('Merchant / place',
+                                            'Kereskedő / hely'),
+                                        hintText: l10n.t(
+                                            'Lidl, Wolt, MVM Next...',
+                                            'Lidl, Wolt, MVM Next...'),
+                                      ),
+                                    ),
+                                  ),
+                                ]),
+                                const SizedBox(height: 8),
+                                if (typedSuggestions.isNotEmpty)
+                                  SizedBox(
+                                    height: 44,
+                                    child: ListView.separated(
+                                      scrollDirection: Axis.horizontal,
+                                      itemCount: typedSuggestions.length,
+                                      separatorBuilder: (_, __) =>
+                                          const SizedBox(width: 8),
+                                      itemBuilder: (_, i) {
+                                        final b = typedSuggestions[i];
+                                        return ActionChip(
+                                          avatar: BrandLogoBadge(
+                                              brand: b, size: 22),
+                                          label: Text(b.name),
+                                          onPressed: () => selectBrand(b),
+                                        );
+                                      },
+                                    ),
+                                  )
+                                else if (_kind == TxnKind.expense)
+                                  BrandQuickPicker(
+                                    kind: BrandKind.merchant,
+                                    selectedName: _merchantCtrl.text,
+                                    onSelected: selectBrand,
+                                  ),
+                              ],
+                            );
+                          }),
+                          const SizedBox(height: 12),
                           if (partnerPaid)
                             DuoWell(
                               child: Text(l10n.t(
@@ -1229,9 +1332,28 @@ class _QuickAddTransactionSheetState
                                 items: accounts
                                     .map((a) => DropdownMenuItem(
                                         value: a.id,
-                                        child: Text(
-                                            '${a.name} (${a.currency.code})',
-                                            overflow: TextOverflow.ellipsis)))
+                                        child: Row(children: [
+                                          MerchantAvatar(
+                                            name: a.name,
+                                            brandKind: BrandKind.bank,
+                                            assetPath:
+                                                CustomPlaceIcons.assetForAccount(
+                                                    a),
+                                            customColor: a.isCommon
+                                                ? Theme.of(context)
+                                                    .colorScheme
+                                                    .primary
+                                                : context.duo.icon,
+                                            size: 24,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                                '${a.name} (${a.currency.code})',
+                                                overflow:
+                                                    TextOverflow.ellipsis),
+                                          ),
+                                        ])))
                                     .toList(),
                                 validator: (v) => v == null
                                     ? l10n.t('Choose an account.',
@@ -1261,8 +1383,20 @@ class _QuickAddTransactionSheetState
                               items: categories
                                   .map((c) => DropdownMenuItem(
                                       value: c.id,
-                                      child: Text(c.localizedName(locale),
-                                          overflow: TextOverflow.ellipsis)))
+                                      child: Row(children: [
+                                        MerchantAvatar(
+                                          category: c.icon,
+                                          icon: categoryIconFor(c.icon),
+                                          customColor: parseHexColor(
+                                              c.color, context.duo.info),
+                                          size: 24,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(c.localizedName(locale),
+                                              overflow: TextOverflow.ellipsis),
+                                        ),
+                                      ])))
                                   .toList(),
                               validator: (v) => v == null
                                   ? l10n.t(
@@ -1376,12 +1510,6 @@ class _QuickAddTransactionSheetState
                                               : null),
                                   const SizedBox(height: 12),
                                 ],
-                                TextFormField(
-                                    controller: _merchantCtrl,
-                                    decoration: InputDecoration(
-                                        labelText: l10n.t('Merchant / title',
-                                            'Kereskedő / megnevezés'))),
-                                const SizedBox(height: 12),
                                 TextFormField(
                                     controller: _noteCtrl,
                                     decoration: InputDecoration(

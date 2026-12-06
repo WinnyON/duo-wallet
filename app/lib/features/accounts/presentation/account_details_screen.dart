@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/catalog/brand_catalog.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/db/tables/tables.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
@@ -91,14 +92,28 @@ class AccountDetailsScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Wrap(spacing: 8, runSpacing: 6, children: [
-                  DuoBadge(
-                    '${accountTypeLabel(account.type, l10n)} · ${account.currency.code}',
-                    color: account.isCommon ? scheme.primary : duo.muted,
+                Row(children: [
+                  MerchantAvatar(
+                    name: account.name,
+                    brandKind: BrandKind.bank,
+                    assetPath: CustomPlaceIcons.assetForAccount(account),
+                    customColor: account.isCommon ? scheme.primary : duo.icon,
+                    size: 46,
                   ),
-                  DuoBadge(
-                    account.isCommon ? l10n.commonAccount : l10n.personalAccount,
-                    color: duo.muted,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Wrap(spacing: 8, runSpacing: 6, children: [
+                      DuoBadge(
+                        '${accountTypeLabel(account.type, l10n)} · ${account.currency.code}',
+                        color: account.isCommon ? scheme.primary : duo.muted,
+                      ),
+                      DuoBadge(
+                        account.isCommon
+                            ? l10n.commonAccount
+                            : l10n.personalAccount,
+                        color: duo.muted,
+                      ),
+                    ]),
                   ),
                 ]),
                 const SizedBox(height: 14),
@@ -109,6 +124,7 @@ class AccountDetailsScreen extends ConsumerWidget {
                   money: Money(balanceMinor, account.currency),
                   locale: locale,
                   hideAmounts: hideAmounts,
+                  animate: true,
                   fontSize: 32,
                 ),
                 const SizedBox(height: 16),
@@ -234,6 +250,9 @@ class AccountDetailsScreen extends ConsumerWidget {
                               : dateLabel;
                           return DuoMoneyRow(
                             leading: MerchantAvatar(
+                              name: t.merchant,
+                              brandKind: BrandKind.merchant,
+                              category: category?.icon,
                               icon: categoryIconFor(category?.icon,
                                   fallbackKind: t.kind),
                               customColor: accent,
