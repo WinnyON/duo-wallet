@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/auth/backend_session.dart';
+import 'core/db/app_database.dart';
 import 'core/l10n/generated/app_localizations.dart';
 import 'core/domain/views.dart';
 import 'features/accounts/presentation/account_details_screen.dart';
@@ -110,7 +112,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
 final GlobalKey<ScaffoldState> appShellScaffoldKey = GlobalKey<ScaffoldState>();
 
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   final String location;
   final Widget child;
   final StatefulNavigationShell? navigationShell;
@@ -130,6 +132,7 @@ class AppShell extends StatelessWidget {
   ];
 
   int _selectedIndex() {
+    if (location.startsWith('/accounts')) return 2;
     final idx = _tabs.indexOf(location);
     return idx >= 0 ? idx : 0;
   }
@@ -148,12 +151,20 @@ class AppShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(dbTickProvider);
+    final db = ref.watch(appDatabaseProvider);
+    final meId = ref.watch(currentUserIdProvider);
+    final isProd = ref.watch(productionModeProvider);
+    final profile = db.findProfile(meId);
+    final householdName = db.household?.name;
     final l10n = AppLocalizations.of(context);
     final duo = context.duo;
     final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
     final selectedIdx = _selectedIndex();
-    final isTabRoute = _tabs.contains(location);
+    final isTabRoute =
+        _tabs.contains(location) || location.startsWith('/accounts');
 
     final items =
         <({String path, IconData icon, IconData activeIcon, String label})>[
@@ -189,6 +200,18 @@ class AppShell extends StatelessWidget {
       ),
     ];
 
+    Widget sectionHeader(String title) => Padding(
+          padding: const EdgeInsets.fromLTRB(14, 16, 14, 6),
+          child: Text(
+            title.toUpperCase(),
+            style: text.labelSmall?.copyWith(
+              color: duo.muted,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.7,
+            ),
+          ),
+        );
+
     return PopScope(
       canPop: context.canPop() || location == '/',
       onPopInvokedWithResult: (didPop, _) {
@@ -201,40 +224,73 @@ class AppShell extends StatelessWidget {
         drawer: Drawer(
           child: SafeArea(
             child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
               children: [
-                ListTile(
-                  title: Text(
-                    l10n.appName,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: scheme.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: duo.well,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  subtitle: Text(
-                    l10n.t('Demo • local data', 'Demó • helyi adatok'),
-                  ),
+                  child: Row(children: [
+                    UserAvatar(
+                      avatarType: profile?.avatarType ?? 'initials',
+                      avatarUrl: profile?.avatarUrl,
+                      name: profile?.displayName ?? l10n.appName,
+                      size: 42,
+                      color: parseHexColor(profile?.color, scheme.primary),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            householdName?.isNotEmpty == true
+                                ? householdName!
+                                : l10n.appName,
+                            style: text.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isProd
+                                ? (profile?.displayName ?? l10n.appName)
+                                : l10n.t('Demo • local data',
+                                    'Demó • helyi adatok'),
+                            style: text.bodySmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ]),
                 ),
-                const SizedBox(height: 8),
+                sectionHeader(l10n.t('Overview', 'Áttekintés')),
                 _navTile(
                     context, '/', Icons.dashboard_outlined, l10n.dashboard),
                 _navTile(context, '/transactions', Icons.receipt_long_outlined,
                     l10n.transactions),
                 _navTile(context, '/accounts',
                     Icons.account_balance_wallet_outlined, l10n.accounts),
+                _navTile(context, '/settle-up', Icons.handshake_outlined,
+                    l10n.settleUp),
+                sectionHeader(l10n.t('Planning', 'Tervezés')),
                 _navTile(
                     context, '/budgets', Icons.pie_chart_outline, l10n.budgets),
                 _navTile(
                     context, '/stats', Icons.show_chart_rounded, l10n.stats),
                 _navTile(context, '/history', Icons.calendar_month_outlined,
                     l10n.history),
-                _navTile(context, '/settle-up', Icons.handshake_outlined,
-                    l10n.settleUp),
-                _navTile(context, '/recurring', Icons.autorenew_outlined,
-                    l10n.recurring),
+                _navTile(context, '/goals', Icons.flag_outlined, l10n.goals),
                 _navTile(context, '/savings', Icons.trending_up_outlined,
                     l10n.savings),
-                _navTile(context, '/goals', Icons.flag_outlined, l10n.goals),
+                _navTile(context, '/recurring', Icons.autorenew_outlined,
+                    l10n.recurring),
+                sectionHeader(l10n.t('Household & App', 'Háztartás és app')),
                 _navTile(context, '/categories', Icons.category_outlined,
                     l10n.t('Categories', 'Kategóriák')),
                 _navTile(context, '/activity',
@@ -272,35 +328,50 @@ class AppShell extends StatelessWidget {
                         child: TextButton(
                           onPressed: () => navigationShell?.goBranch(i),
                           style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                  vertical: 10, horizontal: 2)),
-                          child:
-                              Column(mainAxisSize: MainAxisSize.min, children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 4),
-                              decoration: BoxDecoration(
-                                border: Border(
-                                    bottom: BorderSide(
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 8, horizontal: 2),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 4),
+                                decoration: BoxDecoration(
                                   color: isTabRoute && i == selectedIdx
-                                      ? scheme.primary
+                                      ? scheme.primary.withValues(alpha: 0.11)
                                       : Colors.transparent,
-                                  width: 2,
-                                )),
-                              ),
-                              child: Icon(
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Icon(
                                   isTabRoute && i == selectedIdx
                                       ? items[i].activeIcon
                                       : items[i].icon,
+                                  size: 22,
                                   color: isTabRoute && i == selectedIdx
                                       ? scheme.primary
-                                      : duo.icon),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(items[i].label,
+                                      : duo.muted,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                items[i].label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                    fontSize: 12, color: scheme.onSurface)),
-                          ]),
+                                  fontSize: 11.5,
+                                  fontWeight: isTabRoute && i == selectedIdx
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isTabRoute && i == selectedIdx
+                                      ? scheme.primary
+                                      : duo.muted,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -316,21 +387,33 @@ class AppShell extends StatelessWidget {
   Widget _navTile(
       BuildContext context, String path, IconData icon, String label) {
     final selected = location == path;
-    return ListTile(
-      leading: Icon(icon,
-          color: selected ? Theme.of(context).colorScheme.primary : null),
-      title: Text(label),
-      selected: selected,
-      onTap: () {
-        Navigator.of(context).pop();
-        if (location == path) return;
-        final index = _tabs.indexOf(path);
-        if (index >= 0 && navigationShell != null) {
-          context.go(path);
-        } else {
-          context.push(path);
-        }
-      },
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1.5),
+      child: ListTile(
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        leading: Icon(icon,
+            size: 21, color: selected ? scheme.primary : context.duo.muted),
+        title: Text(
+          label,
+          style: TextStyle(
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? scheme.primary : scheme.onSurface,
+          ),
+        ),
+        selected: selected,
+        onTap: () {
+          Navigator.of(context).pop();
+          if (location == path) return;
+          final index = _tabs.indexOf(path);
+          if (index >= 0 && navigationShell != null) {
+            context.go(path);
+          } else {
+            context.push(path);
+          }
+        },
+      ),
     );
   }
 }

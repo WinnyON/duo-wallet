@@ -198,21 +198,21 @@ class _Palette {
 
   static const light = _Palette(
     brightness: Brightness.light,
-    bg: Color(0xFFFFFFFF),
+    bg: Color(0xFFF4F6FA),
     surface: Color(0xFFFFFFFF),
-    fill: Color(0xFFFFFFFF),
-    hairline: Color(0xFFDCE2EB),
-    outline: Color(0xFF778496),
-    ink: Color(0xFF142033),
+    fill: Color(0xFFEFF3F8),
+    hairline: Color(0xFFE2E8F0),
+    outline: Color(0xFFCBD5E1),
+    ink: Color(0xFF0F172A),
     muted: Color(0xFF475569),
-    positive: Color(0xFF087443),
-    negative: Color(0xFFC62828),
-    negativeContainer: Color(0xFFFFF1F0),
-    warning: Color(0xFF9A4A00),
-    info: Color(0xFF1645D8),
-    icon: Color(0xFF26364D),
-    accent: Color(0xFF1645D8),
-    primaryBrand: Color(0xFF1645D8),
+    positive: Color(0xFF047857),
+    negative: Color(0xFFB91C1C),
+    negativeContainer: Color(0xFFFEF2F2),
+    warning: Color(0xFFB45309),
+    info: Color(0xFF1D4ED8),
+    icon: Color(0xFF334155),
+    accent: Color(0xFF1D4ED8),
+    primaryBrand: Color(0xFF1D4ED8),
   );
 }
 
@@ -232,11 +232,11 @@ class AppTheme {
       brightness: p.brightness,
       primary: p.primaryBrand,
       onPrimary: Colors.white,
-      primaryContainer: p.surface,
+      primaryContainer: const Color(0xFFE8EEFF),
       onPrimaryContainer: p.primaryBrand,
       secondary: p.primaryBrand,
       onSecondary: Colors.white,
-      secondaryContainer: p.surface,
+      secondaryContainer: const Color(0xFFE8EEFF),
       onSecondaryContainer: p.primaryBrand,
       tertiary: p.warning,
       onTertiary: Colors.white,
@@ -248,10 +248,10 @@ class AppTheme {
       onSurface: p.ink,
       onSurfaceVariant: p.muted,
       surfaceContainerLowest: p.surface,
-      surfaceContainerLow: p.surface,
-      surfaceContainer: p.surface,
-      surfaceContainerHigh: p.surface,
-      surfaceContainerHighest: p.fill,
+      surfaceContainerLow: p.bg,
+      surfaceContainer: p.fill,
+      surfaceContainerHigh: p.fill,
+      surfaceContainerHighest: p.hairline,
       outline: p.outline,
       outlineVariant: p.hairline,
       shadow: Colors.black,
@@ -273,9 +273,9 @@ class AppTheme {
       iconTheme: IconThemeData(color: p.icon, size: 22),
       // Ripples are slow and noisy. An instant tint + scale reads as "heard you".
       splashFactory: NoSplash.splashFactory,
-      highlightColor: p.ink.withValues(alpha: 0.06),
-      hoverColor: p.ink.withValues(alpha: 0.04),
-      focusColor: p.ink.withValues(alpha: 0.08),
+      highlightColor: p.ink.withValues(alpha: 0.05),
+      hoverColor: p.ink.withValues(alpha: 0.03),
+      focusColor: p.primaryBrand.withValues(alpha: 0.08),
       extensions: [
         DuoColors(
           positive: p.positive,
@@ -287,7 +287,7 @@ class AppTheme {
           icon: p.icon,
           accent: p.accent,
           well: p.fill,
-          heroSurface: const Color(0xFF102A56),
+          heroSurface: const Color(0xFF0F1E3A),
           onHeroSurface: Colors.white,
         ),
       ],
@@ -296,14 +296,16 @@ class AppTheme {
           platform: const _ReducedMotionPageTransitionsBuilder(),
       }),
       appBarTheme: AppBarTheme(
-        backgroundColor: p.surface,
+        backgroundColor: p.bg,
         foregroundColor: p.ink,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
+        titleSpacing: 4,
         titleTextStyle: text.titleLarge?.copyWith(
           fontSize: 20,
+          fontWeight: FontWeight.w700,
           letterSpacing: -0.5,
           color: p.ink,
         ),
@@ -316,29 +318,29 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         margin: const EdgeInsets.symmetric(vertical: 6),
         clipBehavior: Clip.antiAlias,
-        shape: rounded(8, hairline),
+        shape: rounded(16, hairline),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: p.icon,
         textColor: p.ink,
         selectedColor: p.primaryBrand,
         selectedTileColor: p.primaryBrand.withValues(alpha: 0.08),
-        shape: rounded(8),
+        shape: rounded(12),
         titleTextStyle: text.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
-        subtitleTextStyle: text.bodyMedium?.copyWith(color: p.muted),
+        subtitleTextStyle: text.bodySmall?.copyWith(color: p.muted),
         leadingAndTrailingTextStyle:
-            text.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+            text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        height: 58,
-        indicatorColor: p.surface,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+        height: 60,
+        indicatorColor: p.primaryBrand.withValues(alpha: 0.10),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith(
           (s) => IconThemeData(
-            size: 24,
+            size: 22,
             color: s.contains(WidgetState.selected) ? p.primaryBrand : p.muted,
           ),
         ),
@@ -348,9 +350,9 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         width: 304,
-        scrimColor: Colors.black.withValues(alpha: 0.35),
+        scrimColor: const Color(0xFF0F172A).withValues(alpha: 0.35),
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.horizontal(right: Radius.circular(12)),
+          borderRadius: BorderRadius.horizontal(right: Radius.circular(20)),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -358,23 +360,24 @@ class AppTheme {
           backgroundColor: p.primaryBrand,
           foregroundColor: scheme.onPrimary,
           minimumSize: const Size(64, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           visualDensity: VisualDensity.standard,
           tapTargetSize: MaterialTapTargetSize.padded,
-          shape: rounded(8),
+          shape: rounded(12),
           textStyle: text.labelLarge,
           elevation: 0,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          backgroundColor: p.surface,
           foregroundColor: p.ink,
           minimumSize: const Size(64, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           visualDensity: VisualDensity.standard,
           tapTargetSize: MaterialTapTargetSize.padded,
-          side: BorderSide(color: p.ink, width: 1.2),
-          shape: rounded(8),
+          side: BorderSide(color: p.outline, width: 1.0),
+          shape: rounded(12),
           textStyle: text.labelLarge,
         ),
       ),
@@ -382,10 +385,10 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: p.primaryBrand,
           minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           visualDensity: VisualDensity.standard,
           tapTargetSize: MaterialTapTargetSize.padded,
-          shape: rounded(8),
+          shape: rounded(10),
           textStyle: text.labelLarge,
         ),
       ),
@@ -394,8 +397,8 @@ class AppTheme {
           backgroundColor: p.primaryBrand,
           foregroundColor: Colors.white,
           minimumSize: const Size(64, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          shape: rounded(8),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          shape: rounded(12),
           textStyle: text.labelLarge,
           elevation: 0,
         ),
@@ -403,43 +406,43 @@ class AppTheme {
       iconButtonTheme: IconButtonThemeData(
           style: IconButton.styleFrom(
         minimumSize: const Size(48, 48),
-        shape: rounded(8),
+        shape: rounded(12),
       )),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: p.primaryBrand,
         foregroundColor: scheme.onPrimary,
-        elevation: 0,
-        focusElevation: 0,
-        hoverElevation: 0,
+        elevation: 2,
+        focusElevation: 2,
+        hoverElevation: 2,
         highlightElevation: 0,
-        shape: rounded(8),
+        shape: rounded(14),
         extendedTextStyle:
-            text.labelLarge?.copyWith(fontSize: 15, color: scheme.onPrimary),
+            text.labelLarge?.copyWith(fontSize: 14.5, color: scheme.onPrimary),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: p.surface,
-        floatingLabelBehavior: FloatingLabelBehavior.always,
-        contentPadding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+        fillColor: p.fill,
+        floatingLabelBehavior: FloatingLabelBehavior.auto,
+        contentPadding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: p.outline, width: 1.2),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: p.hairline, width: 1.0),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: p.outline, width: 1.2),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: p.hairline, width: 1.0),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: p.primaryBrand, width: 2.0),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: p.primaryBrand, width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: p.negative, width: 1.2),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: p.negative, width: 2.0),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: p.negative, width: 1.8),
         ),
         labelStyle: TextStyle(
           color: p.muted,
@@ -447,7 +450,7 @@ class AppTheme {
           fontWeight: FontWeight.w500,
         ),
         floatingLabelStyle: TextStyle(
-          color: p.ink,
+          color: p.primaryBrand,
           fontSize: 13,
           fontWeight: FontWeight.w600,
         ),
@@ -456,10 +459,11 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: p.surface,
         selectedColor: p.primaryBrand,
+        showCheckmark: false,
         checkmarkColor: Colors.white,
-        side: BorderSide(color: p.outline, width: 1.0),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        side: BorderSide(color: p.hairline, width: 1.0),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         labelPadding: const EdgeInsets.symmetric(horizontal: 4),
         labelStyle: text.labelMedium?.copyWith(
           color: WidgetStateColor.resolveWith((states) =>
@@ -470,10 +474,11 @@ class AppTheme {
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           animationDuration: const Duration(milliseconds: 150),
-          visualDensity: VisualDensity.compact,
-          side: WidgetStatePropertyAll(BorderSide(color: p.outline)),
-          shape: WidgetStatePropertyAll(rounded(8)),
-          textStyle: WidgetStatePropertyAll(text.labelLarge),
+          visualDensity: VisualDensity.standard,
+          side: WidgetStatePropertyAll(BorderSide(color: p.hairline)),
+          shape: WidgetStatePropertyAll(rounded(12)),
+          textStyle: WidgetStatePropertyAll(
+              text.labelLarge?.copyWith(fontSize: 13.5)),
           backgroundColor: WidgetStateProperty.resolveWith(
             (s) =>
                 s.contains(WidgetState.selected) ? p.primaryBrand : p.surface,
@@ -488,25 +493,25 @@ class AppTheme {
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: p.bg,
-        modalBackgroundColor: p.bg,
+        backgroundColor: p.surface,
+        modalBackgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         modalElevation: 0,
         showDragHandle: true,
         dragHandleColor: p.outline,
         dragHandleSize: const Size(36, 4),
-        modalBarrierColor: Colors.black.withValues(alpha: 0.4),
+        modalBarrierColor: const Color(0xFF0F172A).withValues(alpha: 0.45),
         clipBehavior: Clip.antiAlias,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: p.bg,
+        backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: rounded(8, hairline),
+        shape: rounded(20, hairline),
         titleTextStyle: text.titleLarge,
         contentTextStyle: text.bodyMedium,
       ),
@@ -514,31 +519,31 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: p.ink,
         contentTextStyle: text.bodyMedium?.copyWith(color: p.surface),
-        actionTextColor: p.accent,
+        actionTextColor: const Color(0xFF93C5FD),
         elevation: 2,
-        shape: rounded(8),
+        shape: rounded(12),
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: p.primaryBrand,
         linearTrackColor: p.hairline,
-        linearMinHeight: 6,
-        borderRadius: BorderRadius.circular(4),
+        linearMinHeight: 7,
+        borderRadius: BorderRadius.circular(999),
         circularTrackColor: Colors.transparent,
       ),
       dividerTheme: DividerThemeData(color: p.hairline, thickness: 1, space: 1),
       tooltipTheme: TooltipThemeData(
         waitDuration: const Duration(milliseconds: 400),
         textStyle: text.labelMedium?.copyWith(color: p.surface),
-        decoration:
-            BoxDecoration(color: p.ink, borderRadius: BorderRadius.circular(8)),
+        decoration: BoxDecoration(
+            color: p.ink, borderRadius: BorderRadius.circular(10)),
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: p.surface,
         surfaceTintColor: Colors.transparent,
-        elevation: 8,
-        shadowColor: Colors.black.withValues(alpha: 0.14),
-        shape: rounded(8, hairline),
+        elevation: 6,
+        shadowColor: const Color(0xFF0F172A).withValues(alpha: 0.12),
+        shape: rounded(12, hairline),
         textStyle: text.bodyMedium,
       ),
     );
@@ -562,22 +567,23 @@ class AppTheme {
           fontFeatures: const [FontFeature.tabularFigures()],
         );
     const w4 = FontWeight.w400, w5 = FontWeight.w500, w6 = FontWeight.w600;
+    const w7 = FontWeight.w700;
     return base.copyWith(
-      displayLarge: t(base.displayLarge, 56, w6, -2.0, h: 1.05),
-      displayMedium: t(base.displayMedium, 44, w6, -1.6, h: 1.05),
-      displaySmall: t(base.displaySmall, 36, w6, -1.2, h: 1.1),
-      headlineLarge: t(base.headlineLarge, 32, w6, -1.0, h: 1.15),
-      headlineMedium: t(base.headlineMedium, 28, w6, -0.8, h: 1.15),
-      headlineSmall: t(base.headlineSmall, 24, w6, -0.6, h: 1.2),
-      titleLarge: t(base.titleLarge, 20, w6, -0.4, h: 1.25),
+      displayLarge: t(base.displayLarge, 52, w7, -1.8, h: 1.05),
+      displayMedium: t(base.displayMedium, 42, w7, -1.4, h: 1.05),
+      displaySmall: t(base.displaySmall, 34, w7, -1.0, h: 1.1),
+      headlineLarge: t(base.headlineLarge, 30, w7, -0.9, h: 1.15),
+      headlineMedium: t(base.headlineMedium, 26, w7, -0.7, h: 1.15),
+      headlineSmall: t(base.headlineSmall, 22, w7, -0.5, h: 1.2),
+      titleLarge: t(base.titleLarge, 19, w7, -0.35, h: 1.25),
       titleMedium: t(base.titleMedium, 16, w6, -0.2, h: 1.3),
       titleSmall: t(base.titleSmall, 14, w6, -0.1, h: 1.3),
-      bodyLarge: t(base.bodyLarge, 16, w4, -0.1, h: 1.45),
+      bodyLarge: t(base.bodyLarge, 15.5, w4, -0.1, h: 1.45),
       bodyMedium: t(base.bodyMedium, 14, w4, -0.05, h: 1.45),
       bodySmall: t(base.bodySmall, 12.5, w4, 0, h: 1.4, c: p.muted),
       labelLarge: t(base.labelLarge, 14, w6, -0.1),
       labelMedium: t(base.labelMedium, 12.5, w5, 0, c: p.muted),
-      labelSmall: t(base.labelSmall, 11, w5, 0.1, c: p.muted),
+      labelSmall: t(base.labelSmall, 11.5, w5, 0.05, c: p.muted),
     );
   }
 }
@@ -669,7 +675,45 @@ class _PressableState extends State<Pressable> {
   }
 }
 
-/// Compact status tag; functional colors carry meaning.
+/// Parses a `#RRGGBB` hex string safely, returning [fallback] if invalid.
+Color parseHexColor(String? hex, Color fallback) {
+  if (hex == null || hex.isEmpty) return fallback;
+  final cleaned = hex.replaceFirst('#', '').trim();
+  if (cleaned.length != 6) return fallback;
+  final val = int.tryParse('FF$cleaned', radix: 16);
+  return val != null ? Color(val) : fallback;
+}
+
+/// Maps stored category icon identifiers to Material rounded icons.
+IconData categoryIconFor(String? key, {TxnKind? fallbackKind}) {
+  return switch (key?.toLowerCase()) {
+    'groceries' || 'shopping_cart' => Icons.shopping_basket_outlined,
+    'dining' || 'restaurant' || 'food' => Icons.restaurant_outlined,
+    'housing' || 'home' || 'rent' => Icons.home_outlined,
+    'utilities' || 'bolt' || 'bills' => Icons.bolt_outlined,
+    'transport' || 'directions_car' || 'car' => Icons.directions_car_outlined,
+    'health' || 'favorite' || 'medical' || 'local_hospital' =>
+      Icons.favorite_border_rounded,
+    'entertainment' || 'celebration' || 'movie' || 'fun' =>
+      Icons.celebration_outlined,
+    'travel' || 'flight' => Icons.flight_outlined,
+    'shopping' || 'shopping_bag' => Icons.shopping_bag_outlined,
+    'subscriptions' || 'autorenew' => Icons.autorenew_rounded,
+    'education' || 'school' => Icons.school_outlined,
+    'salary' || 'work' || 'payments' => Icons.payments_outlined,
+    'gift' || 'card_giftcard' => Icons.card_giftcard_outlined,
+    'savings' || 'piggy' => Icons.savings_outlined,
+    'investment' || 'trending_up' => Icons.trending_up_rounded,
+    _ => switch (fallbackKind) {
+        TxnKind.income => Icons.south_west_rounded,
+        TxnKind.transfer => Icons.swap_horiz_rounded,
+        TxnKind.expense => Icons.receipt_long_outlined,
+        null => Icons.category_outlined,
+      },
+  };
+}
+
+/// Compact status pill; functional colors carry meaning.
 typedef DuoPill = DuoBadge;
 
 class DuoBadge extends StatelessWidget {
@@ -689,48 +733,40 @@ class DuoBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final duo = context.duo;
-    final isPositiveSolid = solid;
     final bg = backgroundColor ??
-        (isPositiveSolid
+        (solid
             ? (color ?? duo.positive)
             : (color != null ? color!.withValues(alpha: 0.12) : duo.well));
-    final fg = isPositiveSolid
+    final fg = solid
         ? ((bg.computeLuminance() + .05) / .05 >= 4.5
             ? Colors.black
             : Colors.white)
         : (color ?? Theme.of(context).colorScheme.onSurface);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(4),
-        border: isPositiveSolid
-            ? null
-            : Border.all(
-                color: color != null
-                    ? color!.withValues(alpha: 0.24)
-                    : duo.hairline,
-              ),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: fg,
               fontWeight: FontWeight.w600,
-              letterSpacing: -0.1,
+              letterSpacing: -0.05,
             ),
       ),
     );
   }
 }
 
-/// A contained summary; ordinary content belongs in a [DuoSection].
+/// A crisp elevated surface card (or rich dark-navy hero card when [isHero] is true).
 class DuoCard extends StatelessWidget {
   const DuoCard(
       {super.key,
       required this.child,
-      this.padding = const EdgeInsets.all(20),
-      this.margin = const EdgeInsets.symmetric(vertical: 8),
+      this.padding = const EdgeInsets.all(18),
+      this.margin = const EdgeInsets.symmetric(vertical: 6),
       this.isHero = false,
       this.onTap,
       this.color});
@@ -749,53 +785,97 @@ class DuoCard extends StatelessWidget {
           child: IconTheme.merge(
               data: IconThemeData(color: duo.onHeroSurface), child: content));
     }
-    return Padding(
+    final borderRadius = BorderRadius.circular(16);
+    if (isHero && color == null) {
+      return Padding(
         padding: margin,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF0F1E3A), Color(0xFF1A3463)],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F1E3A).withValues(alpha: 0.16),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: borderRadius,
+            clipBehavior: Clip.antiAlias,
+            child: onTap == null
+                ? content
+                : InkWell(
+                    onTap: onTap,
+                    borderRadius: borderRadius,
+                    child: content),
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: margin,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: color ?? Colors.white,
+          borderRadius: borderRadius,
+          border: Border.all(color: duo.hairline, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
         child: Material(
-          color: color ?? (isHero ? duo.heroSurface : Colors.white),
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: isHero ? BorderSide.none : BorderSide(color: duo.hairline)),
+          type: MaterialType.transparency,
+          borderRadius: borderRadius,
           clipBehavior: Clip.antiAlias,
-          child:
-              onTap == null ? content : InkWell(onTap: onTap, child: content),
-        ));
+          child: onTap == null
+              ? content
+              : InkWell(
+                  onTap: onTap, borderRadius: borderRadius, child: content),
+        ),
+      ),
+    );
   }
 }
 
-/// An unboxed section or list row, separated by space and a single rule.
+/// Clean white grouped section card on the soft canvas background.
 class DuoSection extends StatelessWidget {
   const DuoSection(
       {super.key,
       required this.child,
-      this.padding = const EdgeInsets.symmetric(vertical: 16),
-      this.margin = EdgeInsets.zero,
+      this.padding = const EdgeInsets.all(16),
+      this.margin = const EdgeInsets.only(bottom: 12),
       this.onTap});
   final Widget child;
   final EdgeInsetsGeometry padding, margin;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => Padding(
-      padding: margin,
-      child: DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: context.duo.hairline))),
-          child: Material(
-              color: Colors.white,
-              child: InkWell(
-                  onTap: onTap,
-                  child: Padding(padding: padding, child: child)))));
+  Widget build(BuildContext context) => DuoCard(
+        padding: padding,
+        margin: margin,
+        onTap: onTap,
+        child: child,
+      );
 }
 
-/// Related secondary values share the page surface, without a nested tile.
+/// Soft tinted container for inset summary strips, highlights, and KPI groups.
 class DuoWell extends StatelessWidget {
   const DuoWell(
       {super.key,
       required this.child,
-      this.padding = const EdgeInsets.symmetric(vertical: 12),
+      this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       this.color,
-      this.borderRadius = 0});
+      this.borderRadius = 12});
   final Widget child;
   final EdgeInsetsGeometry padding;
   final Color? color;
@@ -804,9 +884,122 @@ class DuoWell extends StatelessWidget {
   Widget build(BuildContext context) => Container(
       padding: padding,
       decoration: BoxDecoration(
-          color: color ?? Colors.white,
+          color: color ?? context.duo.well,
           borderRadius: BorderRadius.circular(borderRadius)),
       child: child);
+}
+
+/// Scannable fintech list row with leading tinted icon circle, middle text,
+/// and right-aligned tabular amount (stacks only under extreme accessibility text scale).
+class DuoMoneyRow extends StatelessWidget {
+  const DuoMoneyRow({
+    super.key,
+    required this.leading,
+    required this.title,
+    this.subtitle,
+    this.amount,
+    this.amountColor,
+    this.amountSubtitle,
+    this.trailing,
+    this.onTap,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+  });
+
+  final Widget leading;
+  final String title;
+  final Widget? subtitle;
+  final String? amount;
+  final Color? amountColor;
+  final String? amountSubtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final duo = context.duo;
+    final stackAmount = MediaQuery.textScalerOf(context).scale(14) >= 22;
+
+    Widget amountBlock({required CrossAxisAlignment align}) {
+      return Column(
+        crossAxisAlignment: align,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (amount != null)
+            Text(
+              amount!,
+              style: text.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: amountColor ?? Theme.of(context).colorScheme.onSurface,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          if (amountSubtitle != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              amountSubtitle!,
+              style: text.labelSmall?.copyWith(color: duo.muted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ],
+      );
+    }
+
+    final rowContent = Padding(
+      padding: padding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          leading,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  DefaultTextStyle.merge(
+                    style: text.bodySmall?.copyWith(color: duo.muted) ??
+                        TextStyle(color: duo.muted, fontSize: 12.5),
+                    child: subtitle!,
+                  ),
+                ],
+                if (stackAmount && (amount != null || amountSubtitle != null)) ...[
+                  const SizedBox(height: 6),
+                  amountBlock(align: CrossAxisAlignment.start),
+                ],
+              ],
+            ),
+          ),
+          if (!stackAmount && (amount != null || amountSubtitle != null)) ...[
+            const SizedBox(width: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 150),
+              child: amountBlock(align: CrossAxisAlignment.end),
+            ),
+          ],
+          if (trailing != null) ...[
+            const SizedBox(width: 4),
+            trailing!,
+          ],
+        ],
+      ),
+    );
+
+    if (onTap == null) return rowContent;
+    return InkWell(onTap: onTap, child: rowContent);
+  }
 }
 
 /// Formats a [Money] value with large bold main digits (tight -0.03em tracking,
@@ -820,7 +1013,7 @@ class DuoAmount extends StatelessWidget {
     this.hideAmounts = false,
     this.compact = false,
     this.animate = false,
-    this.fontSize = 38,
+    this.fontSize = 36,
     this.color,
     this.currencyColor,
     this.alignment = Alignment.centerLeft,
@@ -844,17 +1037,17 @@ class DuoAmount extends StatelessWidget {
 
     final mainStyle = TextStyle(
       fontSize: fontSize,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
       letterSpacing: fontSize * -0.03,
-      height: 1.05,
+      height: 1.08,
       color: mainColor,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     final subStyle = TextStyle(
-      fontSize: fontSize * 0.55,
+      fontSize: fontSize * 0.52,
       fontWeight: FontWeight.w500,
       letterSpacing: -0.2,
-      height: 1.05,
+      height: 1.08,
       color: subColor,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
@@ -919,7 +1112,7 @@ class DuoCircleButton extends StatelessWidget {
     required this.icon,
     this.onTap,
     this.tooltip,
-    this.size = 38,
+    this.size = 40,
     this.iconColor,
   });
 
@@ -938,8 +1131,9 @@ class DuoCircleButton extends StatelessWidget {
         width: math.max(48, size),
         height: math.max(48, size),
         decoration: BoxDecoration(
+          color: Colors.white,
           shape: BoxShape.circle,
-          border: Border.all(color: duo.hairline, width: 1.1),
+          border: Border.all(color: duo.hairline, width: 1.0),
         ),
         alignment: Alignment.center,
         child: Icon(icon, size: size * 0.48, color: iconColor ?? duo.icon),
@@ -952,7 +1146,7 @@ class DuoCircleButton extends StatelessWidget {
   }
 }
 
-/// Clean section header row with title and optional tappable trailing action / chevron.
+/// Clean section header row with title and optional tappable trailing action.
 class DuoSectionHeader extends StatelessWidget {
   const DuoSectionHeader({
     super.key,
@@ -970,26 +1164,39 @@ class DuoSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final duo = context.duo;
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(title,
-            style:
-                textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-        if (trailing != null)
-          trailing!
-        else if (onTap != null)
+        Expanded(
+          child: Text(
+            title,
+            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (trailing != null) ...[
+          const SizedBox(width: 8),
+          trailing!,
+        ] else if (onTap != null)
           TextButton(
             onPressed: onTap,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              minimumSize: const Size(48, 48),
+            ),
             child: Text(
-                trailingLabel ??
-                    (Localizations.localeOf(context).languageCode == 'hu'
-                        ? 'Összes'
-                        : 'View all'),
-                style: textTheme.labelMedium?.copyWith(color: duo.muted)),
+              trailingLabel ??
+                  (Localizations.localeOf(context).languageCode == 'hu'
+                      ? 'Összes'
+                      : 'View all'),
+              style: textTheme.labelMedium?.copyWith(
+                color: scheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
       ],
     );
@@ -1101,15 +1308,14 @@ class _DuoGaugePainter extends CustomPainter {
       oldDelegate.trackColor != trackColor;
 }
 
-/// Clean bare icon without any rounded squircle background box.
-/// Uses the unified palette icon color (#013328 in light, #CC8B65 in dark).
+/// Tinted circular icon container for instant visual scannability.
 class DuoIconBox extends StatelessWidget {
   const DuoIconBox(
     this.icon, {
     super.key,
     this.color,
     this.backgroundColor,
-    this.size = 22,
+    this.size = 38,
   });
 
   final IconData icon;
@@ -1120,13 +1326,23 @@ class DuoIconBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final duo = context.duo;
-    final fg = color ?? duo.icon;
-    return Icon(icon, size: size, color: fg);
+    final fg = color ?? duo.info;
+    final bg = backgroundColor ?? fg.withValues(alpha: 0.11);
+    final boxSize = size < 32 ? 34.0 : size;
+    return Container(
+      width: boxSize,
+      height: boxSize,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, size: boxSize * 0.52, color: fg),
+    );
   }
 }
 
-/// Category or merchant glyph. If an icon is provided, renders the bare icon directly
-/// in the unified palette color without any pastel background squircle box.
+/// Category or merchant tinted circle avatar for scannable transaction & merchant lists.
 class MerchantAvatar extends StatelessWidget {
   const MerchantAvatar({
     super.key,
@@ -1134,7 +1350,7 @@ class MerchantAvatar extends StatelessWidget {
     this.category,
     this.icon,
     this.customColor,
-    this.size = 28,
+    this.size = 40,
   });
 
   final String? name;
@@ -1156,15 +1372,19 @@ class MerchantAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final duo = context.duo;
-    final fg = customColor ?? duo.icon;
+    final fg = customColor ?? duo.info;
+    final bg = fg.withValues(alpha: 0.11);
 
     if (icon != null) {
-      return SizedBox(
+      return Container(
         width: size,
         height: size,
-        child: Center(
-          child: Icon(icon, size: size * 0.82, color: fg),
+        decoration: BoxDecoration(
+          color: bg,
+          shape: BoxShape.circle,
         ),
+        alignment: Alignment.center,
+        child: Icon(icon, size: size * 0.5, color: fg),
       );
     }
 
@@ -1174,14 +1394,14 @@ class MerchantAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
+        color: bg,
         shape: BoxShape.circle,
-        border: Border.all(color: duo.hairline, width: 1.0),
       ),
       child: Text(
         _monogram(label),
         style: TextStyle(
           color: fg,
-          fontSize: size * 0.38,
+          fontSize: size * 0.36,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
         ),
@@ -1190,7 +1410,7 @@ class MerchantAvatar extends StatelessWidget {
   }
 }
 
-/// Clean user avatar representing a Man, Woman, or custom profile image.
+/// Clean user avatar representing a Man, Woman, initials, or custom profile image.
 class UserAvatar extends StatelessWidget {
   const UserAvatar({
     super.key,
@@ -1210,16 +1430,22 @@ class UserAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final duo = context.duo;
-    final iconColor = color ?? duo.icon;
+    final iconColor = color ?? duo.info;
+    final bg = iconColor.withValues(alpha: 0.12);
 
-    Widget fallback() => Center(
+    Widget fallback() => Container(
+        color: bg,
+        alignment: Alignment.center,
         child: avatarType == 'initials'
             ? Text(
                 (name?.trim().isNotEmpty ?? false)
                     ? name!.trim().characters.first.toUpperCase()
                     : '?',
-                style: TextStyle(color: iconColor, fontSize: size * .42))
-            : Icon(Icons.person_outline, size: size * .6, color: iconColor));
+                style: TextStyle(
+                    color: iconColor,
+                    fontSize: size * .42,
+                    fontWeight: FontWeight.w700))
+            : Icon(Icons.person_outline, size: size * .56, color: iconColor));
     if (avatarType == 'initials' || avatarType == 'image') {
       final photo =
           avatarType == 'image' ? decodeProfilePhoto(avatarUrl) : null;
@@ -1251,17 +1477,18 @@ class UserAvatar extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
+        color: bg,
         shape: BoxShape.circle,
-        border: Border.all(color: duo.hairline, width: 1.2),
+        border: Border.all(color: iconColor.withValues(alpha: 0.22), width: 1.0),
       ),
       child: Center(
-        child: Icon(icon, size: size * 0.62, color: iconColor),
+        child: Icon(icon, size: size * 0.58, color: iconColor),
       ),
     );
   }
 }
 
-/// Minimalist hairline progress bar with smooth capsule radius.
+/// Smooth capsule progress bar.
 class DuoProgressBar extends StatelessWidget {
   const DuoProgressBar({
     super.key,
@@ -1269,7 +1496,7 @@ class DuoProgressBar extends StatelessWidget {
     double? value,
     this.color,
     this.backgroundColor,
-    this.height = 6,
+    this.height = 8,
   }) : progress = progress ?? value ?? 0.0;
 
   final double progress;

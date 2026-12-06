@@ -193,46 +193,54 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             title: Text(l10n.t('Household & Profile', 'Háztartás és profil'))),
         body: Form(
             key: _form,
-            child: ListView(padding: const EdgeInsets.all(16), children: [
-              if (ref.watch(productionModeProvider))
-                const CloudStatusCard()
-              else
-                DuoSection(
-                    child: Padding(
-                        padding: const EdgeInsets.all(16),
+            child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+                children: [
+                  if (ref.watch(productionModeProvider))
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: CloudStatusCard(),
+                    )
+                  else
+                    DuoSection(
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                   l10n.t('Demo • local data',
                                       'Demó • helyi adatok'),
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium),
-                              const SizedBox(height: 8),
-                              Text(l10n.t(
-                                  'Changes affect this local demo. Sign-in, joining a household and cloud sync are unavailable. Data is not a durable backup.',
-                                  'A módosítások a helyi demót érintik. A belépés, a háztartáshoz csatlakozás és a felhőszinkron nem elérhető. Az adatok nem tartós biztonsági mentések.')),
-                            ]))),
-              const SizedBox(height: 12),
-              DuoSection(
-                  child: Padding(
-                      padding: const EdgeInsets.all(16),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 6),
+                              Text(
+                                l10n.t(
+                                    'Changes affect this local demo. Sign-in, joining a household and cloud sync are unavailable. Data is not a durable backup.',
+                                    'A módosítások a helyi demót érintik. A belépés, a háztartáshoz csatlakozás és a felhőszinkron nem elérhető. Az adatok nem tartós biztonsági mentések.'),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ])),
+                  DuoSection(
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(l10n.t('My profile', 'Saját profil'),
-                                style: Theme.of(context).textTheme.titleMedium),
-                            const SizedBox(height: 16),
-                            UserAvatar(
-                                avatarType: _avatar,
-                                avatarUrl: _url.text,
-                                name: _name.text,
-                                size: 64,
-                                color: Color(int.tryParse(
-                                        _color.replaceFirst('#', 'FF'),
-                                        radix: 16) ??
-                                    0xFF4F46E5)),
-                            const SizedBox(height: 12),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 14),
+                            Center(
+                              child: UserAvatar(
+                                  avatarType: _avatar,
+                                  avatarUrl: _url.text,
+                                  name: _name.text,
+                                  size: 68,
+                                  color: parseHexColor(
+                                      _color, const Color(0xFF4F46E5))),
+                            ),
+                            const SizedBox(height: 14),
                             Wrap(spacing: 8, runSpacing: 8, children: [
                               for (final choice in [
                                 ('initials', l10n.t('Initials', 'Monogram')),
@@ -250,15 +258,19 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               const SizedBox(height: 12),
                               OutlinedButton.icon(
                                   onPressed: _pickingPhoto ? null : _pickPhoto,
-                                  icon:
-                                      const Icon(Icons.photo_library_outlined),
+                                  icon: const Icon(Icons.photo_library_outlined,
+                                      size: 18),
                                   label: Text(l10n.t('Choose profile photo',
                                       'Profilkép kiválasztása'))),
                               const SizedBox(height: 8),
-                              Text(l10n.t(
-                                  'Choose a photo, then save your changes. Your household can see your profile photo.',
-                                  'Válassz képet, majd mentsd a módosításokat. A profilképed látható a háztartásod számára.')),
-                              if (!_url.text.startsWith('data:'))
+                              Text(
+                                l10n.t(
+                                    'Choose a photo, then save your changes. Your household can see your profile photo.',
+                                    'Válassz képet, majd mentsd a módosításokat. A profilképed látható a háztartásod számára.'),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              if (!_url.text.startsWith('data:')) ...[
+                                const SizedBox(height: 10),
                                 TextFormField(
                                     key: _urlField,
                                     focusNode: _urlFocus,
@@ -280,8 +292,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                           : l10n.t('Enter a valid web address.',
                                               'Adj meg érvényes webcímet.');
                                     }),
+                              ],
                             ],
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                             TextFormField(
                                 key: _nameField,
                                 focusNode: _nameFocus,
@@ -295,16 +308,21 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     ? l10n.t(
                                         'Enter a name.', 'Adj meg egy nevet.')
                                     : null),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                             Wrap(spacing: 8, runSpacing: 8, children: [
                               for (final color in colors)
                                 ChoiceChip(
+                                    avatar: CircleAvatar(
+                                      radius: 6,
+                                      backgroundColor: parseHexColor(
+                                          color.$1, const Color(0xFF4F46E5)),
+                                    ),
                                     label: Text(color.$2),
                                     selected: _color == color.$1,
                                     onSelected: (_) =>
                                         setState(() => _color = color.$1))
                             ]),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                             TextFormField(
                                 key: _amountField,
                                 focusNode: _amountFocus,
@@ -327,9 +345,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     : l10n.t(
                                         'Enter a valid non-negative amount.',
                                         'Adj meg érvényes, nem negatív összeget.')),
-                            const SizedBox(height: 12),
-                            Text(l10n.t('Language', 'Nyelv')),
-                            Wrap(spacing: 8, children: [
+                            const SizedBox(height: 14),
+                            Text(l10n.t('Language', 'Nyelv'),
+                                style: Theme.of(context).textTheme.labelLarge),
+                            const SizedBox(height: 8),
+                            Wrap(spacing: 8, runSpacing: 8, children: [
                               for (final language in [
                                 ('en', 'English'),
                                 ('hu', 'Magyar')
@@ -341,16 +361,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                         .read(appLocaleProvider.notifier)
                                         .state = language.$1)
                             ]),
-                          ]))),
-              const SizedBox(height: 12),
-              DuoSection(
-                  child: Padding(
-                      padding: const EdgeInsets.all(16),
+                          ])),
+                  DuoSection(
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(l10n.t('Local household', 'Helyi háztartás'),
-                                style: Theme.of(context).textTheme.titleMedium),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700)),
                             const SizedBox(height: 12),
                             TextFormField(
                                 key: _householdField,
@@ -365,9 +385,19 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                         ? l10n.t('Enter a household name.',
                                             'Add meg a háztartás nevét.')
                                         : null),
+                            const SizedBox(height: 8),
                             for (final member in db.profiles)
                               ListTile(
                                   contentPadding: EdgeInsets.zero,
+                                  leading: UserAvatar(
+                                    avatarType: member.avatarType,
+                                    avatarUrl: member.avatarUrl,
+                                    name: member.displayName,
+                                    size: 36,
+                                    color: parseHexColor(
+                                        member.color,
+                                        Theme.of(context).colorScheme.primary),
+                                  ),
                                   title: Text(member.displayName),
                                   subtitle: Text(Money(member
                                               .monthlyCommonContributionMinor ??
@@ -375,58 +405,70 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                       .format(
                                           locale: locale,
                                           hideAmounts: hidden))),
-                            Text(l10n.t(
-                                ref.watch(productionModeProvider)
-                                    ? 'Share this household’s invite code with your partner to join securely.'
-                                    : 'Joining by invite code is unavailable in this demo.',
-                                ref.watch(productionModeProvider)
-                                    ? 'A párod a háztartás meghívókódjával csatlakozhat biztonságosan.'
-                                    : 'A meghívókódos csatlakozás ebben a demóban nem elérhető.')),
-                          ]))),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                  onPressed: db.household == null || !_dirty || _pickingPhoto
-                      ? null
-                      : () => _save(db, profile),
-                  icon: const Icon(Icons.save_outlined),
-                  label: Text(ref.watch(productionModeProvider)
-                      ? l10n.t('Save changes', 'Módosítások mentése')
-                      : l10n.t(
-                          'Save local changes', 'Helyi módosítások mentése'))),
-              if (db.household == null)
-                Text(l10n.t('No local household is available.',
-                    'Nem érhető el helyi háztartás.')),
-              const SizedBox(height: 12),
-              if (!ref.watch(productionModeProvider))
-                DuoSection(
-                    child: ExpansionTile(
-                        title: Text(l10n.t('Demo tools', 'Demó eszközök')),
-                        subtitle: Text(l10n.t('Switch local test identity',
-                            'Helyi tesztfelhasználó váltása')),
-                        children: [
-                      for (final member in db.profiles)
-                        ListTile(
-                            title: Text(member.displayName),
-                            selected: id == member.id,
-                            onTap: () async {
-                              if (id == member.id ||
-                                  !await confirmDiscardChanges(context,
-                                      dirty: _dirty) ||
-                                  !mounted) {
-                                return;
-                              }
-                              ref.read(currentUserIdProvider.notifier).state =
-                                  member.id;
-                              final other =
-                                  db.profiles.where((p) => p.id != member.id);
-                              if (other.isNotEmpty) {
-                                ref.read(partnerUserIdProvider.notifier).state =
-                                    other.first.id;
-                              }
-                              setState(() => _loaded = null);
-                            }),
-                    ])),
-            ])),
+                            const SizedBox(height: 4),
+                            Text(
+                              l10n.t(
+                                  ref.watch(productionModeProvider)
+                                      ? 'Share this household’s invite code with your partner to join securely.'
+                                      : 'Joining by invite code is unavailable in this demo.',
+                                  ref.watch(productionModeProvider)
+                                      ? 'A párod a háztartás meghívókódjával csatlakozhat biztonságosan.'
+                                      : 'A meghívókódos csatlakozás ebben a demóban nem elérhető.'),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ])),
+                  FilledButton.icon(
+                      onPressed: db.household == null || !_dirty || _pickingPhoto
+                          ? null
+                          : () => _save(db, profile),
+                      icon: const Icon(Icons.save_outlined),
+                      label: Text(ref.watch(productionModeProvider)
+                          ? l10n.t('Save changes', 'Módosítások mentése')
+                          : l10n.t('Save local changes',
+                              'Helyi módosítások mentése'))),
+                  if (db.household == null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(l10n.t('No local household is available.',
+                          'Nem érhető el helyi háztartás.')),
+                    ),
+                  const SizedBox(height: 12),
+                  if (!ref.watch(productionModeProvider))
+                    DuoSection(
+                        padding: EdgeInsets.zero,
+                        child: ExpansionTile(
+                            shape: const Border(),
+                            collapsedShape: const Border(),
+                            title: Text(l10n.t('Demo tools', 'Demó eszközök')),
+                            subtitle: Text(l10n.t('Switch local test identity',
+                                'Helyi tesztfelhasználó váltása')),
+                            children: [
+                              for (final member in db.profiles)
+                                ListTile(
+                                    title: Text(member.displayName),
+                                    selected: id == member.id,
+                                    onTap: () async {
+                                      if (id == member.id ||
+                                          !await confirmDiscardChanges(context,
+                                              dirty: _dirty) ||
+                                          !mounted) {
+                                        return;
+                                      }
+                                      ref
+                                          .read(currentUserIdProvider.notifier)
+                                          .state = member.id;
+                                      final other = db.profiles
+                                          .where((p) => p.id != member.id);
+                                      if (other.isNotEmpty) {
+                                        ref
+                                            .read(
+                                                partnerUserIdProvider.notifier)
+                                            .state = other.first.id;
+                                      }
+                                      setState(() => _loaded = null);
+                                    }),
+                            ])),
+                ])),
       ),
     );
   }

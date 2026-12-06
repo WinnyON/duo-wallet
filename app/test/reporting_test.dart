@@ -211,7 +211,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('1–1 of 1 entries'), 500,
         scrollable: find.byType(Scrollable).first);
-    expect(find.text('Entry 56'), findsOneWidget);
+    expect(
+        find.byWidgetPredicate((w) => w is Text && w.data == 'Entry 56'),
+        findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

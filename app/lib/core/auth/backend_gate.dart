@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/generated/app_localizations.dart';
+import '../../theme.dart';
 import 'backend_session.dart';
 import 'password_policy.dart';
 
@@ -219,127 +220,168 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
         body: SafeArea(
             child: Center(
                 child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
+                    constraints: const BoxConstraints(maxWidth: 460),
                     child: ListView(
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(20),
                       shrinkWrap: true,
                       children: [
-                        Text('Duo Wallet',
-                            style: Theme.of(context).textTheme.headlineMedium),
-                        const SizedBox(height: 12),
-                        Text(
-                            widget.recovery
-                                ? l.t(
-                                    'Set a new password', 'Új jelszó megadása')
-                                : _register
-                                    ? l.t('Create your account',
-                                        'Fiók létrehozása')
-                                    : l.t('Sign in securely',
-                                        'Biztonságos bejelentkezés'),
-                            style: Theme.of(context).textTheme.titleLarge),
-                        const SizedBox(height: 20),
-                        AutofillGroup(
-                            child: Form(
-                                key: _form,
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      if (!widget.recovery)
-                                        TextFormField(
-                                            controller: _email,
-                                            enabled: !_busy,
-                                            keyboardType:
-                                                TextInputType.emailAddress,
-                                            autofillHints: const [
-                                              AutofillHints.email
-                                            ],
-                                            autocorrect: false,
-                                            decoration: InputDecoration(
-                                                labelText:
-                                                    l.t('Email', 'E-mail')),
-                                            validator: (v) => isValidEmail(
-                                                    v ?? '')
-                                                ? null
-                                                : l.t(
-                                                    'Enter a valid email address.',
-                                                    'Adj meg érvényes e-mail-címet.')),
-                                      const SizedBox(height: 16),
-                                      TextFormField(
-                                          controller: _password,
-                                          enabled: !_busy,
-                                          obscureText: !_showPassword,
-                                          autocorrect: false,
-                                          enableSuggestions: false,
-                                          autofillHints: [
-                                            widget.recovery || _register
-                                                ? AutofillHints.newPassword
-                                                : AutofillHints.password
-                                          ],
-                                          decoration: InputDecoration(
-                                              labelText:
-                                                  l.t('Password', 'Jelszó'),
-                                              helperText: widget.recovery ||
-                                                      _register
-                                                  ? l.t(
-                                                      'At least 8 characters. No special characters required.',
-                                                      'Legalább 8 karakter. Különleges karakter nem szükséges.')
-                                                  : null,
-                                              helperMaxLines: 3,
-                                              errorMaxLines: 4,
-                                              suffixIcon: IconButton(
-                                                  tooltip: l.t(
-                                                      'Show or hide password',
-                                                      'Jelszó megjelenítése vagy elrejtése'),
-                                                  onPressed: () => setState(
-                                                      () => _showPassword =
-                                                          !_showPassword),
-                                                  icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility))),
-                                          validator: (v) {
-                                            if (!(widget.recovery ||
-                                                _register)) {
-                                              return (v ?? '').isNotEmpty
-                                                  ? null
-                                                  : l.t('Enter your password.',
-                                                      'Add meg a jelszavad.');
-                                            }
-                                            return isStrongPassword(v ?? '')
-                                                ? null
-                                                : l.t(
-                                                    'Use at least 8 characters. Very long passwords may need to be shortened.',
-                                                    'Legalább 8 karakter szükséges. A nagyon hosszú jelszót rövidítsd le.');
-                                          }),
-                                      const SizedBox(height: 20),
-                                      FilledButton(
-                                          onPressed: _busy ? null : _submit,
-                                          child: Text(_busy
-                                              ? l.t('Please wait…',
-                                                  'Kérlek várj…')
-                                              : widget.recovery
-                                                  ? l.t('Save password',
-                                                      'Jelszó mentése')
-                                                  : _register
-                                                      ? l.t('Create account',
-                                                          'Fiók létrehozása')
-                                                      : l.t('Sign in',
-                                                          'Bejelentkezés'))),
-                                    ]))),
-                        if (_status != null)
-                          Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              child: Semantics(
-                                  liveRegion: true,
-                                  child: Text(_status!,
-                                      style: TextStyle(
-                                          color: _failed
-                                              ? Theme.of(context)
-                                                  .colorScheme
-                                                  .error
-                                              : null)))),
+                        Row(children: [
+                          DuoIconBox(
+                              Icons.account_balance_wallet_rounded,
+                              color: cs.primary,
+                              size: 44),
+                          const SizedBox(width: 12),
+                          Expanded(
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                Text('Duo Wallet',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineMedium),
+                                Text(
+                                    widget.recovery
+                                        ? l.t('Set a new password',
+                                            'Új jelszó megadása')
+                                        : _register
+                                            ? l.t('Create your account',
+                                                'Fiók létrehozása')
+                                            : l.t('Sign in securely',
+                                                'Biztonságos bejelentkezés'),
+                                    style:
+                                        Theme.of(context).textTheme.bodyMedium),
+                              ])),
+                        ]),
+                        const SizedBox(height: 16),
+                        DuoCard(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  AutofillGroup(
+                                      child: Form(
+                                          key: _form,
+                                          child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                if (!widget.recovery) ...[
+                                                  TextFormField(
+                                                      controller: _email,
+                                                      enabled: !_busy,
+                                                      keyboardType: TextInputType
+                                                          .emailAddress,
+                                                      autofillHints: const [
+                                                        AutofillHints.email
+                                                      ],
+                                                      autocorrect: false,
+                                                      decoration: InputDecoration(
+                                                          labelText: l.t(
+                                                              'Email',
+                                                              'E-mail')),
+                                                      validator: (v) =>
+                                                          isValidEmail(v ?? '')
+                                                              ? null
+                                                              : l.t(
+                                                                  'Enter a valid email address.',
+                                                                  'Adj meg érvényes e-mail-címet.')),
+                                                  const SizedBox(height: 14),
+                                                ],
+                                                TextFormField(
+                                                    controller: _password,
+                                                    enabled: !_busy,
+                                                    obscureText: !_showPassword,
+                                                    autocorrect: false,
+                                                    enableSuggestions: false,
+                                                    autofillHints: [
+                                                      widget.recovery ||
+                                                              _register
+                                                          ? AutofillHints
+                                                              .newPassword
+                                                          : AutofillHints
+                                                              .password
+                                                    ],
+                                                    decoration: InputDecoration(
+                                                        labelText: l.t(
+                                                            'Password',
+                                                            'Jelszó'),
+                                                        helperText: widget
+                                                                    .recovery ||
+                                                                _register
+                                                            ? l.t(
+                                                                'At least 8 characters. No special characters required.',
+                                                                'Legalább 8 karakter. Különleges karakter nem szükséges.')
+                                                            : null,
+                                                        helperMaxLines: 3,
+                                                        errorMaxLines: 4,
+                                                        suffixIcon: IconButton(
+                                                            tooltip: l.t(
+                                                                'Show or hide password',
+                                                                'Jelszó megjelenítése vagy elrejtése'),
+                                                            onPressed: () =>
+                                                                setState(() =>
+                                                                    _showPassword =
+                                                                        !_showPassword),
+                                                            icon: Icon(_showPassword
+                                                                ? Icons
+                                                                    .visibility_off
+                                                                : Icons
+                                                                    .visibility))),
+                                                    validator: (v) {
+                                                      if (!(widget.recovery ||
+                                                          _register)) {
+                                                        return (v ?? '')
+                                                                .isNotEmpty
+                                                            ? null
+                                                            : l.t(
+                                                                'Enter your password.',
+                                                                'Add meg a jelszavad.');
+                                                      }
+                                                      return isStrongPassword(
+                                                              v ?? '')
+                                                          ? null
+                                                          : l.t(
+                                                              'Use at least 8 characters. Very long passwords may need to be shortened.',
+                                                              'Legalább 8 karakter szükséges. A nagyon hosszú jelszót rövidítsd le.');
+                                                    }),
+                                                const SizedBox(height: 20),
+                                                FilledButton(
+                                                    onPressed:
+                                                        _busy ? null : _submit,
+                                                    child: Text(_busy
+                                                        ? l.t('Please wait…',
+                                                            'Kérlek várj…')
+                                                        : widget.recovery
+                                                            ? l.t(
+                                                                'Save password',
+                                                                'Jelszó mentése')
+                                                            : _register
+                                                                ? l.t(
+                                                                    'Create account',
+                                                                    'Fiók létrehozása')
+                                                                : l.t('Sign in',
+                                                                    'Bejelentkezés'))),
+                                              ]))),
+                                  if (_status != null)
+                                    Padding(
+                                        padding: const EdgeInsets.only(top: 14),
+                                        child: DuoWell(
+                                            padding: const EdgeInsets.all(12),
+                                            child: Semantics(
+                                                liveRegion: true,
+                                                child: Text(_status!,
+                                                    style: TextStyle(
+                                                        color: _failed
+                                                            ? cs.error
+                                                            : context.duo
+                                                                .positive))))),
+                                ])),
+                        const SizedBox(height: 8),
                         if (!widget.recovery) ...[
                           TextButton(
                               onPressed: _busy
@@ -431,58 +473,86 @@ class _HouseholdSetupScreenState extends ConsumerState<HouseholdSetupScreen> {
             : l.t('Enter 1–80 characters.', 'Adj meg 1–80 karaktert.');
     return Scaffold(
         appBar: AppBar(title: Text(l.t('Your household', 'A háztartásod'))),
-        body: ListView(padding: const EdgeInsets.all(24), children: [
-          Text(l.t(
-              'Email verified. Create a private household or join your partner using their invite code.',
-              'E-mail megerősítve. Hozz létre privát háztartást, vagy csatlakozz párodhoz a meghívókódjával.')),
-          const SizedBox(height: 16),
-          Wrap(spacing: 8, children: [
-            ChoiceChip(
-                label: Text(l.t('Create household', 'Háztartás létrehozása')),
-                selected: !_join,
-                onSelected:
-                    _busy ? null : (_) => setState(() => _join = false)),
-            ChoiceChip(
-                label: Text(l.t('Join partner', 'Csatlakozás a páromhoz')),
-                selected: _join,
-                onSelected: _busy ? null : (_) => setState(() => _join = true))
-          ]),
-          Form(
-              key: _form,
-              child: Column(children: [
-                TextFormField(
-                    controller: _name,
-                    decoration: InputDecoration(
-                        labelText: l.t('Display name', 'Megjelenített név')),
-                    validator: requiredName),
-                const SizedBox(height: 16),
-                if (_join)
-                  TextFormField(
-                      controller: _code,
-                      autocorrect: false,
-                      decoration: InputDecoration(
-                          labelText: l.t('Invite code', 'Meghívókód')),
-                      validator: requiredName)
-                else
-                  TextFormField(
-                      controller: _household,
-                      decoration: InputDecoration(
-                          labelText: l.t('Household name', 'Háztartás neve')),
-                      validator: requiredName),
-                const SizedBox(height: 20),
-                FilledButton(
-                    onPressed: _busy ? null : _save,
-                    child: Text(_busy
-                        ? l.t('Connecting…', 'Kapcsolódás…')
-                        : l.t('Continue', 'Folytatás'))),
-              ])),
-          if (_error != null)
-            Text(_error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          TextButton(
-              onPressed:
-                  _busy ? null : ref.read(backendSessionProvider).signOut,
-              child: Text(l.t('Sign out', 'Kijelentkezés'))),
-        ]));
+        body: Center(
+            child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: ListView(padding: const EdgeInsets.all(20), children: [
+                  DuoCard(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(l.t(
+                                'Email verified. Create a private household or join your partner using their invite code.',
+                                'E-mail megerősítve. Hozz létre privát háztartást, vagy csatlakozz párodhoz a meghívókódjával.')),
+                            const SizedBox(height: 16),
+                            Wrap(spacing: 8, runSpacing: 8, children: [
+                              ChoiceChip(
+                                  label: Text(l.t('Create household',
+                                      'Háztartás létrehozása')),
+                                  selected: !_join,
+                                  onSelected: _busy
+                                      ? null
+                                      : (_) => setState(() => _join = false)),
+                              ChoiceChip(
+                                  label: Text(l.t('Join partner',
+                                      'Csatlakozás a páromhoz')),
+                                  selected: _join,
+                                  onSelected: _busy
+                                      ? null
+                                      : (_) => setState(() => _join = true))
+                            ]),
+                            const SizedBox(height: 16),
+                            Form(
+                                key: _form,
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      TextFormField(
+                                          controller: _name,
+                                          decoration: InputDecoration(
+                                              labelText: l.t('Display name',
+                                                  'Megjelenített név')),
+                                          validator: requiredName),
+                                      const SizedBox(height: 14),
+                                      if (_join)
+                                        TextFormField(
+                                            controller: _code,
+                                            autocorrect: false,
+                                            decoration: InputDecoration(
+                                                labelText: l.t('Invite code',
+                                                    'Meghívókód')),
+                                            validator: requiredName)
+                                      else
+                                        TextFormField(
+                                            controller: _household,
+                                            decoration: InputDecoration(
+                                                labelText: l.t('Household name',
+                                                    'Háztartás neve')),
+                                            validator: requiredName),
+                                      const SizedBox(height: 20),
+                                      FilledButton(
+                                          onPressed: _busy ? null : _save,
+                                          child: Text(_busy
+                                              ? l.t('Connecting…',
+                                                  'Kapcsolódás…')
+                                              : l.t('Continue', 'Folytatás'))),
+                                    ])),
+                            if (_error != null) ...[
+                              const SizedBox(height: 12),
+                              Text(_error!,
+                                  style: TextStyle(
+                                      color:
+                                          Theme.of(context).colorScheme.error)),
+                            ],
+                          ])),
+                  const SizedBox(height: 8),
+                  TextButton(
+                      onPressed: _busy
+                          ? null
+                          : ref.read(backendSessionProvider).signOut,
+                      child: Text(l.t('Sign out', 'Kijelentkezés'))),
+                ]))));
   }
 }

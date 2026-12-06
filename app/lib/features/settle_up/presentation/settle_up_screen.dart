@@ -386,6 +386,8 @@ class _SettleUpScreenState extends ConsumerState<SettleUpScreen> {
     final meName = db.findProfile(me)?.displayName ?? l10n.viewIndividual;
     final partnerName =
         db.findProfile(partner)?.displayName ?? l10n.partnerPersonalAccount;
+    final duo = context.duo;
+    final text = Theme.of(context).textTheme;
     Widget recordCard(Settlement s) {
       final needsApproval = s.status == 'pending' &&
           ((s.fromUser == me && !s.fromConfirmed) ||
@@ -396,157 +398,264 @@ class _SettleUpScreenState extends ConsumerState<SettleUpScreen> {
           .firstOrNull;
       final account =
           posting == null ? null : db.findAccount(posting.accountId);
-      return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: DuoSection(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                Text(
-                    '${db.findProfile(s.fromUser)?.displayName ?? s.fromUser} → ${db.findProfile(s.toUser)?.displayName ?? s.toUser}',
-                    style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 6),
-                Text(
-                    Money(s.amountMinor, s.currency)
-                        .format(locale: locale, hideAmounts: hide),
-                    style: Theme.of(context).textTheme.titleLarge),
-                Text(s.status == 'pending'
-                    ? needsApproval
-                        ? l10n.t('Needs your approval', 'Jóváhagyásodra vár')
-                        : l10n.t(
-                            'Waiting for ${db.findProfile(waiting)?.displayName ?? waiting}',
-                            '${db.findProfile(waiting)?.displayName ?? waiting} jóváhagyására vár')
-                    : s.isConfirmed
-                        ? l10n.t('Recorded locally · approved by both',
-                            'Helyben rögzítve · mindketten jóváhagyták')
-                        : s.rejectedBy == s.createdBy
-                            ? l10n.t('Withdrawn', 'Visszavonva')
-                            : l10n.t('Rejected', 'Elutasítva')),
-                Text(
-                    '${l10n.t('Proposed by', 'Kezdeményezte')}: ${db.findProfile(s.createdBy)?.displayName ?? s.createdBy}'),
-                Text(
-                    '${l10n.t('Last updated', 'Utoljára módosítva')}: ${MaterialLocalizations.of(context).formatMediumDate(s.updatedAt)}'),
-                if (s.note?.isNotEmpty == true)
-                  Text(s.note!, maxLines: 4, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 8),
-                Text(posting == null || account == null
+      final statusLabel = s.status == 'pending'
+          ? needsApproval
+              ? l10n.t('Needs your approval', 'Jóváhagyásodra vár')
+              : l10n.t(
+                  'Waiting for ${db.findProfile(waiting)?.displayName ?? waiting}',
+                  '${db.findProfile(waiting)?.displayName ?? waiting} jóváhagyására vár')
+          : s.isConfirmed
+              ? l10n.t('Approved by both', 'Mindketten jóváhagyták')
+              : s.rejectedBy == s.createdBy
+                  ? l10n.t('Withdrawn', 'Visszavonva')
+                  : l10n.t('Rejected', 'Elutasítva');
+      final statusColor = s.status == 'pending'
+          ? (needsApproval ? duo.warning : duo.info)
+          : s.isConfirmed
+              ? duo.positive
+              : duo.muted;
+      return DuoCard(
+        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.only(bottom: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              Expanded(
+                child: Text(
+                  '${db.findProfile(s.fromUser)?.displayName ?? s.fromUser} → ${db.findProfile(s.toUser)?.displayName ?? s.toUser}',
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                Money(s.amountMinor, s.currency)
+                    .format(locale: locale, hideAmounts: hide),
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: DuoBadge(statusLabel, color: statusColor),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${l10n.t('Proposed by', 'Kezdeményezte')}: ${db.findProfile(s.createdBy)?.displayName ?? s.createdBy} · ${MaterialLocalizations.of(context).formatMediumDate(s.updatedAt)}',
+              style: text.bodySmall,
+            ),
+            if (s.note?.isNotEmpty == true) ...[
+              const SizedBox(height: 6),
+              Text(s.note!, maxLines: 4, overflow: TextOverflow.ellipsis),
+            ],
+            const SizedBox(height: 8),
+            DuoWell(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Text(
+                posting == null || account == null
                     ? l10n.t('Your accounts: no balance change.',
                         'Saját számlák: nincs egyenlegmódosítás.')
-                    : '${account.name}: ${Money(posting.amountMinor, account.currency).format(locale: locale, hideAmounts: hide)} · ${s.isConfirmed ? l10n.t('recorded locally', 'helyben könyvelve') : l10n.t('only if both approve', 'csak mindkét jóváhagyás után')}'),
-                if (s.status == 'pending')
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    if (needsApproval)
-                      FilledButton.icon(
-                          onPressed: () => _recordDialog(summary, existing: s),
-                          icon: const Icon(Icons.check),
-                          label: Text(l10n.t('Review and approve',
-                              'Ellenőrzés és jóváhagyás'))),
-                    TextButton(
-                        onPressed: () => _reject(s),
-                        child: Text(s.createdBy == me
-                            ? l10n.t('Withdraw', 'Visszavonás')
-                            : l10n.t('Reject', 'Elutasítás'))),
-                  ]),
-              ])));
+                    : '${account.name}: ${Money(posting.amountMinor, account.currency).format(locale: locale, hideAmounts: hide)} · ${s.isConfirmed ? l10n.t('recorded locally', 'helyben könyvelve') : l10n.t('only if both approve', 'csak mindkét jóváhagyás után')}',
+                style: text.bodySmall,
+              ),
+            ),
+            if (s.status == 'pending') ...[
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                if (needsApproval)
+                  FilledButton.icon(
+                      onPressed: () => _recordDialog(summary, existing: s),
+                      icon: const Icon(Icons.check, size: 18),
+                      label: Text(l10n.t(
+                          'Review and approve', 'Ellenőrzés és jóváhagyás'))),
+                OutlinedButton(
+                    onPressed: () => _reject(s),
+                    child: Text(s.createdBy == me
+                        ? l10n.t('Withdraw', 'Visszavonás')
+                        : l10n.t('Reject', 'Elutasítás'))),
+              ]),
+            ],
+          ],
+        ),
+      );
     }
 
     return Scaffold(
-        appBar: AppBar(
-            leading: IconButton(
-                onPressed: () => AppShell.openDrawer(context),
-                icon: const Icon(Icons.menu),
-                tooltip:
-                    MaterialLocalizations.of(context).openAppDrawerTooltip),
-            title: Text(l10n.settleUp)),
-        body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
-            children: [
-              DuoCard(
-                  isHero: true,
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                            !summary.someoneOwes
-                                ? l10n.t('All settled up', 'Minden elszámolva')
-                                : summary.partnerOwesMe
-                                    ? l10n.t('$partnerName owes $meName',
-                                        '$partnerName tartozik neked ($meName)')
-                                    : l10n.t('$meName owes $partnerName',
-                                        '$meName tartozik neki ($partnerName)'),
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(color: context.duo.onHeroSurface)),
-                        const SizedBox(height: 12),
-                        Text(
-                            Money(summary.absoluteOwedMinor)
-                                .format(locale: locale, hideAmounts: hide),
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineMedium
-                                ?.copyWith(color: context.duo.onHeroSurface)),
-                        const SizedBox(height: 12),
-                        Text(
-                            l10n.t(
-                                'Local records only; no bank payment is sent. Only approved settlements change this balance.',
-                                'Csak helyi rögzítés; nem indul banki utalás. Az egyenleget csak jóváhagyott elszámolások módosítják.'),
-                            style: TextStyle(color: context.duo.onHeroSurface)),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                            onPressed: db.household == null || me == partner
-                                ? null
-                                : () => _recordDialog(summary),
-                            icon: const Icon(Icons.edit_note),
-                            label: Text(l10n.t('Propose settlement',
-                                'Elszámolás kezdeményezése'))),
-                      ])),
-              const SizedBox(height: 20),
-              Text(
-                  l10n.t('Pending proposals (${pending.length})',
-                      'Függő javaslatok (${pending.length})'),
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              if (pending.isEmpty)
-                DuoSection(
-                    child: Text(l10n.t(
-                        'No pending proposals.', 'Nincs függő javaslat.'))),
-              ...pending.map(recordCard),
-              const SizedBox(height: 16),
-              DuoSection(
-                  child: ExpansionTile(
-                      shape: const Border(),
-                      collapsedShape: const Border(),
-                      title: Text(l10n.t('How the balance is calculated',
-                          'Az egyenleg számítása')),
-                      childrenPadding: const EdgeInsets.all(16),
-                      children: [
-                    Text(l10n.t(
-                        'Shared expenses paid from personal accounts create debt according to their recorded splits. Common-account spending and contributions create no personal debt. Confirmed settlements reduce the debt.',
-                        'A személyes számláról fizetett közös kiadások a rögzített megosztás szerint hoznak létre tartozást. A közös számla kiadásai és befizetései nem keletkeztetnek személyes tartozást. A jóváhagyott elszámolások csökkentik a tartozást.')),
-                    for (final t in db.transactions.where((t) =>
-                        t.kind == TxnKind.expense &&
-                        t.scope == Scope.together &&
-                        !t.paidFromCommon &&
-                        !t.isContribution))
-                      ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(t.merchant ?? l10n.expense,
-                              maxLines: 2, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(MaterialLocalizations.of(context)
-                              .formatMediumDate(t.occurredOn)),
-                          onTap: () => showTransactionDetails(context, t)),
-                  ])),
-              const SizedBox(height: 16),
-              DuoSection(
-                  child: ExpansionTile(
-                      shape: const Border(),
-                      collapsedShape: const Border(),
-                      title: Text(l10n.t(
-                          'Settlement history (${completed.length})',
-                          'Elszámolási előzmények (${completed.length})')),
-                      childrenPadding: const EdgeInsets.all(12),
-                      children: completed.map(recordCard).toList())),
-            ]));
+      appBar: AppBar(
+          leading: IconButton(
+              onPressed: () => AppShell.openDrawer(context),
+              icon: const Icon(Icons.menu),
+              tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip),
+          title: Text(l10n.settleUp)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        children: [
+          DuoCard(
+            isHero: true,
+            padding: const EdgeInsets.all(20),
+            margin: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      summary.someoneOwes
+                          ? Icons.handshake_outlined
+                          : Icons.check_circle_outline_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      !summary.someoneOwes
+                          ? l10n.t('All settled up', 'Minden elszámolva')
+                          : summary.partnerOwesMe
+                              ? l10n.t('$partnerName owes $meName',
+                                  '$partnerName tartozik neked ($meName)')
+                              : l10n.t('$meName owes $partnerName',
+                                  '$meName tartozik neki ($partnerName)'),
+                      style: text.titleMedium?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.92)),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 14),
+                Text(
+                  Money(summary.absoluteOwedMinor)
+                      .format(locale: locale, hideAmounts: hide),
+                  style: text.displaySmall?.copyWith(
+                      color: Colors.white, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  l10n.t(
+                      'Local records only; no bank payment is sent. Only approved settlements change this balance.',
+                      'Csak helyi rögzítés; nem indul banki utalás. Az egyenleget csak jóváhagyott elszámolások módosítják.'),
+                  style: text.bodySmall
+                      ?.copyWith(color: Colors.white.withValues(alpha: 0.78)),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF0F1E3A),
+                    disabledBackgroundColor:
+                        Colors.white.withValues(alpha: 0.35),
+                    disabledForegroundColor:
+                        Colors.white.withValues(alpha: 0.75),
+                  ),
+                  onPressed: db.household == null || me == partner
+                      ? null
+                      : () => _recordDialog(summary),
+                  icon: const Icon(Icons.edit_note, size: 20),
+                  label: Text(l10n.t(
+                      'Propose settlement', 'Elszámolás kezdeményezése')),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text(
+              l10n.t('Pending proposals (${pending.length})',
+                  'Függő javaslatok (${pending.length})'),
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          if (pending.isEmpty)
+            DuoCard(
+              padding: const EdgeInsets.all(18),
+              margin: EdgeInsets.zero,
+              child: Text(
+                l10n.t('No pending proposals.', 'Nincs függő javaslat.'),
+                style: text.bodyMedium?.copyWith(color: duo.muted),
+              ),
+            ),
+          ...pending.map(recordCard),
+          const SizedBox(height: 14),
+          DuoCard(
+            padding: EdgeInsets.zero,
+            margin: const EdgeInsets.only(bottom: 10),
+            child: ExpansionTile(
+              shape: const Border(),
+              collapsedShape: const Border(),
+              leading: DuoIconBox(Icons.calculate_outlined,
+                  color: duo.info, size: 34),
+              title: Text(
+                  l10n.t('How the balance is calculated',
+                      'Az egyenleg számítása'),
+                  style: text.titleSmall),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+                Text(
+                  l10n.t(
+                      'Shared expenses paid from personal accounts create debt according to their recorded splits. Common-account spending and contributions create no personal debt. Confirmed settlements reduce the debt.',
+                      'A személyes számláról fizetett közös kiadások a rögzített megosztás szerint hoznak létre tartozást. A közös számla kiadásai és befizetései nem keletkeztetnek személyes tartozást. A jóváhagyott elszámolások csökkentik a tartozást.'),
+                  style: text.bodySmall,
+                ),
+                const SizedBox(height: 8),
+                for (final t in db.transactions.where((t) =>
+                    t.kind == TxnKind.expense &&
+                    t.scope == Scope.together &&
+                    !t.paidFromCommon &&
+                    !t.isContribution))
+                  DuoMoneyRow(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    leading: MerchantAvatar(
+                      icon: Icons.receipt_long_outlined,
+                      customColor: duo.info,
+                      size: 34,
+                    ),
+                    title: t.merchant ?? l10n.expense,
+                    subtitle: Text(MaterialLocalizations.of(context)
+                        .formatMediumDate(t.occurredOn)),
+                    amount: Money(t.baseAmountMinor)
+                        .format(locale: locale, hideAmounts: hide),
+                    onTap: () => showTransactionDetails(context, t),
+                  ),
+              ],
+            ),
+          ),
+          DuoCard(
+            padding: EdgeInsets.zero,
+            margin: EdgeInsets.zero,
+            child: ExpansionTile(
+              shape: const Border(),
+              collapsedShape: const Border(),
+              leading: DuoIconBox(Icons.history_rounded,
+                  color: duo.muted, size: 34),
+              title: Text(
+                  l10n.t('Settlement history (${completed.length})',
+                      'Elszámolási előzmények (${completed.length})'),
+                  style: text.titleSmall),
+              childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              children: completed.isEmpty
+                  ? [
+                      Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text(
+                          l10n.t('No completed settlements yet.',
+                              'Még nincs lezárt elszámolás.'),
+                          style: text.bodySmall,
+                        ),
+                      )
+                    ]
+                  : completed.map(recordCard).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

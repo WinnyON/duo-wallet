@@ -72,113 +72,188 @@ class AccountDetailsScreen extends ConsumerWidget {
     }).toList()
       ..sort((a, b) => b.occurredOn.compareTo(a.occurredOn));
 
+    final scheme = Theme.of(context).colorScheme;
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
+
     return Scaffold(
-        appBar: AppBar(
-            leading: IconButton(
-                onPressed: () => AppShell.goBackOrHome(context),
-                icon: const Icon(Icons.arrow_back),
-                tooltip: MaterialLocalizations.of(context).backButtonTooltip),
-            title: Text(account.name)),
-        body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
-            children: [
-              DuoCard(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
+      appBar: AppBar(
+          leading: IconButton(
+              onPressed: () => AppShell.goBackOrHome(context),
+              icon: const Icon(Icons.arrow_back),
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip),
+          title: Text(account.name)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        children: [
+          DuoCard(
+            padding: const EdgeInsets.all(18),
+            margin: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(spacing: 8, runSpacing: 6, children: [
+                  DuoBadge(
+                    '${accountTypeLabel(account.type, l10n)} · ${account.currency.code}',
+                    color: account.isCommon ? scheme.primary : duo.muted,
+                  ),
+                  DuoBadge(
+                    account.isCommon ? l10n.commonAccount : l10n.personalAccount,
+                    color: duo.muted,
+                  ),
+                ]),
+                const SizedBox(height: 14),
+                Text(l10n.t('Recorded balance', 'Rögzített egyenleg'),
+                    style: textTheme.labelMedium?.copyWith(color: duo.muted)),
+                const SizedBox(height: 4),
+                DuoAmount(
+                  money: Money(balanceMinor, account.currency),
+                  locale: locale,
+                  hideAmounts: hideAmounts,
+                  fontSize: 32,
+                ),
+                const SizedBox(height: 16),
+                if (largeText)
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    OutlinedButton.icon(
+                        onPressed: () => TransferSheet.show(context,
+                            initialFromAccountId: account.id),
+                        icon: const Icon(Icons.swap_horiz, size: 18),
+                        label: Text(l10n.transfer)),
+                    FilledButton.icon(
+                        onPressed: () => AccountsScreen.showAccountDialog(
+                            context, db, meId,
+                            existing: account),
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: Text(
+                            l10n.t('Edit account', 'Számla szerkesztése'))),
+                  ])
+                else
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                          onPressed: () => TransferSheet.show(context,
+                              initialFromAccountId: account.id),
+                          icon: const Icon(Icons.swap_horiz, size: 18),
+                          label: Text(l10n.transfer,
+                              maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                          onPressed: () => AccountsScreen.showAccountDialog(
+                              context, db, meId,
+                              existing: account),
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: Text(
+                              l10n.t('Edit account', 'Számla szerkesztése'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis)),
+                    ),
+                  ]),
+                if (account.type == AccountType.investment) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                      onPressed: () => AccountsScreen.showValuationDialog(
+                          context, db, account),
+                      icon: const Icon(Icons.candlestick_chart_outlined,
+                          size: 18),
+                      label: Text(l10n.t(
+                          'Update valuation', 'Értékbecslés frissítése'))),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text(
+              l10n.t('Account history (${linkedTxns.length})',
+                  'Számlatörténet (${linkedTxns.length})'),
+              style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          DuoCard(
+            padding: EdgeInsets.zero,
+            margin: EdgeInsets.zero,
+            child: linkedTxns.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                            '${accountTypeLabel(account.type, l10n)} · ${account.currency.code}',
-                            style: textTheme.titleMedium),
+                          l10n.t(
+                              'No transactions recorded for this account yet.',
+                              'Még nincs rögzített tranzakció ezen a számlán.'),
+                          style:
+                              textTheme.bodyMedium?.copyWith(color: duo.muted),
+                        ),
                         const SizedBox(height: 12),
-                        Text(l10n.t('Recorded balance', 'Rögzített egyenleg')),
-                        Text(
-                            Money(balanceMinor, account.currency).format(
-                                locale: locale, hideAmounts: hideAmounts),
-                            style: textTheme.headlineMedium),
-                        const SizedBox(height: 12),
-                        Wrap(spacing: 8, runSpacing: 8, children: [
-                          OutlinedButton.icon(
-                              onPressed: () => TransferSheet.show(context,
-                                  initialFromAccountId: account.id),
-                              icon: const Icon(Icons.swap_horiz),
-                              label: Text(l10n.transfer)),
-                          FilledButton.icon(
-                              onPressed: () => AccountsScreen.showAccountDialog(
-                                  context, db, meId, existing: account),
-                              icon: const Icon(Icons.edit_outlined),
-                              label: Text(l10n.t(
-                                  'Edit account', 'Számla szerkesztése'))),
-                          if (account.type == AccountType.investment)
-                            OutlinedButton.icon(
-                                onPressed: () =>
-                                    AccountsScreen.showValuationDialog(
-                                        context, db, account),
-                                icon: const Icon(
-                                    Icons.candlestick_chart_outlined),
-                                label: Text(l10n.t('Update valuation',
-                                    'Értékbecslés frissítése'))),
-                        ]),
-                      ])),
-              const SizedBox(height: 20),
-              Text(
-                  l10n.t('Account history (${linkedTxns.length})',
-                      'Számlatörténet (${linkedTxns.length})'),
-                  style: textTheme.titleMedium),
-              if (linkedTxns.isEmpty)
-                DuoSection(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                      Text(l10n.t(
-                          'No transactions recorded for this account yet.',
-                          'Még nincs rögzített tranzakció ezen a számlán.')),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                          onPressed: () => QuickAddTransactionSheet.show(
-                              context,
-                              initialAccountId: account.id),
-                          child: Text(l10n.quickAdd))
-                    ])),
-              for (final t in linkedTxns)
-                Builder(builder: (context) {
-                  final incoming = t.kind == TxnKind.income ||
-                      (t.kind == TxnKind.transfer &&
-                          t.toAccountId == account.id);
-                  final amount =
-                      t.kind == TxnKind.transfer && t.toAccountId == account.id
-                          ? t.toAccountAmountMinor ?? 0
-                          : t.accountAmountMinor;
-                  final category = t.categoryId == null
-                      ? null
-                      : db.findCategory(t.categoryId!);
-                  return DuoSection(
-                      onTap: () => showTransactionDetails(context, t),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                                t.merchant ??
-                                    category?.localizedName(locale) ??
-                                    (t.kind == TxnKind.transfer
-                                        ? l10n.transfer
-                                        : t.kind == TxnKind.income
-                                            ? l10n.income
-                                            : l10n.expense),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.titleMedium),
-                            const SizedBox(height: 8),
-                            Text(
+                        FilledButton.icon(
+                            onPressed: () => QuickAddTransactionSheet.show(
+                                context,
+                                initialAccountId: account.id),
+                            icon: const Icon(Icons.add, size: 18),
+                            label: Text(l10n.quickAdd)),
+                      ],
+                    ),
+                  )
+                : Column(
+                    children: [
+                      for (var i = 0; i < linkedTxns.length; i++) ...[
+                        if (i > 0) const Divider(indent: 68),
+                        Builder(builder: (context) {
+                          final t = linkedTxns[i];
+                          final incoming = t.kind == TxnKind.income ||
+                              (t.kind == TxnKind.transfer &&
+                                  t.toAccountId == account.id);
+                          final amount = t.kind == TxnKind.transfer &&
+                                  t.toAccountId == account.id
+                              ? t.toAccountAmountMinor ?? 0
+                              : t.accountAmountMinor;
+                          final category = t.categoryId == null
+                              ? null
+                              : db.findCategory(t.categoryId!);
+                          final title = t.merchant?.isNotEmpty == true
+                              ? t.merchant!
+                              : category?.localizedName(locale) ??
+                                  (t.kind == TxnKind.transfer
+                                      ? l10n.transfer
+                                      : t.kind == TxnKind.income
+                                          ? l10n.income
+                                          : l10n.expense);
+                          final accent = incoming
+                              ? duo.positive
+                              : t.kind == TxnKind.transfer
+                                  ? scheme.primary
+                                  : parseHexColor(category?.color, duo.icon);
+                          final dateLabel = MaterialLocalizations.of(context)
+                              .formatMediumDate(t.occurredOn);
+                          final subtitle = t.note?.isNotEmpty == true
+                              ? '$dateLabel · ${t.note!}'
+                              : dateLabel;
+                          return DuoMoneyRow(
+                            leading: MerchantAvatar(
+                              icon: categoryIconFor(category?.icon,
+                                  fallbackKind: t.kind),
+                              customColor: accent,
+                              size: 40,
+                            ),
+                            title: title,
+                            subtitle: Text(subtitle,
+                                maxLines: 1, overflow: TextOverflow.ellipsis),
+                            amount:
                                 '${incoming ? '+' : '−'}${Money(amount, account.currency).format(locale: locale, hideAmounts: hideAmounts)}',
-                                style: textTheme.titleLarge),
-                            Text(MaterialLocalizations.of(context)
-                                .formatMediumDate(t.occurredOn)),
-                            if (t.note?.isNotEmpty == true)
-                              Text(t.note!,
-                                  maxLines: 2, overflow: TextOverflow.ellipsis),
-                          ]));
-                }),
-            ]));
+                            amountColor: incoming ? duo.positive : null,
+                            onTap: () => showTransactionDetails(context, t),
+                          );
+                        }),
+                      ],
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -416,31 +416,50 @@ class _TransferSheetState extends ConsumerState<TransferSheet> {
                               rate != null &&
                               creditPreview != null)
                             Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
+                              padding: const EdgeInsets.only(top: 12),
+                              child: DuoWell(
                                 child: Text(
-                                    '${l10n.t('Debit', 'Terhelés')}: ${Money.fromMajor(raw, from.currency).format(locale: l10n.locale.languageCode)}\n${l10n.t('Credit', 'Jóváírás')}: ${Money(creditPreview, to.currency).format(locale: l10n.locale.languageCode)}')),
+                                    '${l10n.t('Debit', 'Terhelés')}: ${Money.fromMajor(raw, from.currency).format(locale: l10n.locale.languageCode)}\n${l10n.t('Credit', 'Jóváírás')}: ${Money(creditPreview, to.currency).format(locale: l10n.locale.languageCode)}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                            fontWeight: FontWeight.w600)),
+                              ),
+                            ),
                           if (from != null &&
                               to != null &&
                               !from.isCommon &&
                               to.isCommon)
-                            Text(l10n.t(
-                                'Counts as a common-account contribution; does not change settle-up debt.',
-                                'Közös számla befizetésének számít; nem módosítja az elszámolási tartozást.')),
-                          TextButton.icon(
-                              onPressed: () async {
-                                final date = await showDatePicker(
-                                    context: context,
-                                    initialDate: _occurredOn,
-                                    firstDate: DateTime(1900),
-                                    lastDate: DateTime(2200));
-                                if (date != null && mounted) {
-                                  setState(() => _occurredOn = date);
-                                }
-                              },
-                              icon: const Icon(Icons.calendar_today),
-                              label: Text(MaterialLocalizations.of(context)
-                                  .formatMediumDate(_occurredOn))),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                l10n.t(
+                                    'Counts as a common-account contribution; does not change settle-up debt.',
+                                    'Közös számla befizetésének számít; nem módosítja az elszámolási tartozást.'),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                                onPressed: () async {
+                                  final date = await showDatePicker(
+                                      context: context,
+                                      initialDate: _occurredOn,
+                                      firstDate: DateTime(1900),
+                                      lastDate: DateTime(2200));
+                                  if (date != null && mounted) {
+                                    setState(() => _occurredOn = date);
+                                  }
+                                },
+                                icon: const Icon(Icons.calendar_today_outlined,
+                                    size: 18),
+                                label: Text(MaterialLocalizations.of(context)
+                                    .formatMediumDate(_occurredOn))),
+                          ),
+                          const SizedBox(height: 8),
                           TextFormField(
                               controller: _noteCtrl,
                               decoration: InputDecoration(

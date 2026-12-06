@@ -254,6 +254,9 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
     final efTarget = (essentialTotal / 3 * _targetMonths).round();
     String money(int value, CurrencyCode currency) =>
         Money(value, currency).format(locale: locale, hideAmounts: hidden);
+    final duo = context.duo;
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
           leading: IconButton(
@@ -268,101 +271,199 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                 onPressed: () => _edit(db, me))
           ]),
       body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
-          children: [
-            SegmentedButton<String>(segments: [
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        children: [
+          SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: [
               ButtonSegment(
                   value: 'shared', label: Text(l.t('Shared', 'Közös'))),
               ButtonSegment(
                   value: 'personal', label: Text(l.t('Personal', 'Saját')))
-            ], selected: {
-              _scope
-            }, onSelectionChanged: (s) => setState(() => _scope = s.first)),
-            const SizedBox(height: 12),
-            for (final entry in totals.entries)
-              DuoSection(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    Text(l.t('Saved / target', 'Megtakarítva / célösszeg')),
-                    Text(
-                        '${money(entry.value.saved, entry.key)} / ${money(entry.value.target, entry.key)}',
-                        style: Theme.of(context).textTheme.titleLarge)
-                  ])),
-            DuoCard(
+            ],
+            selected: {_scope},
+            onSelectionChanged: (s) => setState(() => _scope = s.first),
+          ),
+          const SizedBox(height: 14),
+          for (final entry in totals.entries)
+            Builder(builder: (context) {
+              final ratio = entry.value.target > 0
+                  ? (entry.value.saved / entry.value.target).clamp(0.0, 1.0)
+                  : 0.0;
+              return DuoCard(
                 padding: const EdgeInsets.all(16),
+                margin: const EdgeInsets.only(bottom: 12),
                 child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l.emergencyFund,
-                          style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 8),
-                      Text(history.isEmpty
-                          ? l.t(
-                              'Insufficient essential spending history. Mark essential categories and record expenses to calculate a target.',
-                              'Nincs elegendő alapvető kiadási adat. Jelöld az alapvető kategóriákat, és rögzíts kiadásokat a cél kiszámításához.')
-                          : l.t(
-                              'Suggested target: ${money(efTarget, CurrencyCode.huf)}',
-                              'Javasolt cél: ${money(efTarget, CurrencyCode.huf)}')),
-                      Text(l.t(
-                          'Uses essential categories in the selected scope, averaged over the last three complete months (${DateFormat.yMMMd(locale).format(start)} – ${DateFormat.yMMMd(locale).format(end.subtract(const Duration(days: 1)))}).',
-                          'A kiválasztott nézet alapvető kategóriáit használja az utolsó három teljes hónap átlagával (${DateFormat.yMMMd(locale).format(start)} – ${DateFormat.yMMMd(locale).format(end.subtract(const Duration(days: 1)))}).')),
-                      DropdownButtonFormField<int>(
-                          initialValue: _targetMonths,
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                              labelText:
-                                  l.t('Months to cover', 'Fedezendő hónapok')),
-                          items: [3, 6, 9, 12]
-                              .map((n) =>
-                                  DropdownMenuItem(value: n, child: Text('$n')))
-                              .toList(),
-                          onChanged: (n) {
-                            if (n != null) setState(() => _targetMonths = n);
-                          }),
-                    ])),
-            if (goals.isEmpty)
-              DuoSection(
-                  child: Column(children: [
-                Text(l.t('No goals in this view yet.',
-                    'Ebben a nézetben még nincs cél.')),
-                TextButton(
-                    onPressed: () => _edit(db, me),
-                    child: Text(l.t('Create goal', 'Cél létrehozása')))
-              ])),
-            for (final g in goals)
-              DuoSection(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    Text(g.name, style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 8),
-                    DuoProgressBar(
-                        value: g.targetAmountMinor > 0
-                            ? (g.savedAmountMinor / g.targetAmountMinor)
-                                .clamp(0.0, 1.0)
-                            : 0,
-                        color: context.duo.positive),
-                    const SizedBox(height: 8),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(children: [
+                      Expanded(
+                        child: Text(
+                          l.t('Saved / target', 'Megtakarítva / célösszeg'),
+                          style: text.labelMedium?.copyWith(color: duo.muted),
+                        ),
+                      ),
+                      DuoBadge('${(ratio * 100).round()}%',
+                          color: duo.positive),
+                    ]),
+                    const SizedBox(height: 6),
                     Text(
-                        '${money(g.savedAmountMinor, g.currency)} / ${money(g.targetAmountMinor, g.currency)}'),
-                    if (g.deadline != null)
-                      Text(DateFormat.yMMMd(locale).format(g.deadline!)),
-                    Wrap(spacing: 8, children: [
-                      FilledButton.tonal(
+                      '${money(entry.value.saved, entry.key)} / ${money(entry.value.target, entry.key)}',
+                      style: text.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 10),
+                    DuoProgressBar(value: ratio, color: duo.positive),
+                  ],
+                ),
+              );
+            }),
+          DuoCard(
+            padding: const EdgeInsets.all(16),
+            margin: const EdgeInsets.only(bottom: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [
+                  DuoIconBox(Icons.shield_outlined,
+                      color: scheme.primary, size: 36),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(l.emergencyFund,
+                        style: text.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700)),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                Text(
+                  history.isEmpty
+                      ? l.t(
+                          'Insufficient essential spending history. Mark essential categories and record expenses to calculate a target.',
+                          'Nincs elegendő alapvető kiadási adat. Jelöld az alapvető kategóriákat, és rögzíts kiadásokat a cél kiszámításához.')
+                      : l.t(
+                          'Suggested target: ${money(efTarget, CurrencyCode.huf)}',
+                          'Javasolt cél: ${money(efTarget, CurrencyCode.huf)}'),
+                  style: history.isEmpty
+                      ? text.bodySmall
+                      : text.titleSmall?.copyWith(
+                          color: duo.positive, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  l.t(
+                      'Uses essential categories in the selected scope, averaged over the last three complete months (${DateFormat.yMMMd(locale).format(start)} – ${DateFormat.yMMMd(locale).format(end.subtract(const Duration(days: 1)))}).',
+                      'A kiválasztott nézet alapvető kategóriáit használja az utolsó három teljes hónap átlagával (${DateFormat.yMMMd(locale).format(start)} – ${DateFormat.yMMMd(locale).format(end.subtract(const Duration(days: 1)))}).'),
+                  style: text.bodySmall,
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<int>(
+                    initialValue: _targetMonths,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                        labelText: l.t('Months to cover', 'Fedezendő hónapok')),
+                    items: [3, 6, 9, 12]
+                        .map((n) =>
+                            DropdownMenuItem(value: n, child: Text('$n')))
+                        .toList(),
+                    onChanged: (n) {
+                      if (n != null) setState(() => _targetMonths = n);
+                    }),
+              ],
+            ),
+          ),
+          if (goals.isEmpty)
+            DuoCard(
+              padding: const EdgeInsets.all(24),
+              margin: EdgeInsets.zero,
+              child: Column(children: [
+                DuoIconBox(Icons.flag_outlined, color: duo.muted, size: 44),
+                const SizedBox(height: 12),
+                Text(
+                  l.t('No goals in this view yet.',
+                      'Ebben a nézetben még nincs cél.'),
+                  style: text.bodyMedium?.copyWith(color: duo.muted),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                    onPressed: () => _edit(db, me),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(l.t('Create goal', 'Cél létrehozása')))
+              ]),
+            ),
+          for (final g in goals)
+            Builder(builder: (context) {
+              final ratio = g.targetAmountMinor > 0
+                  ? (g.savedAmountMinor / g.targetAmountMinor).clamp(0.0, 1.0)
+                  : 0.0;
+              return DuoCard(
+                padding: const EdgeInsets.all(16),
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(children: [
+                      MerchantAvatar(
+                        icon: Icons.flag_outlined,
+                        customColor: duo.positive,
+                        size: 38,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(g.name,
+                                style: text.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis),
+                            if (g.deadline != null)
+                              Text(
+                                DateFormat.yMMMd(locale).format(g.deadline!),
+                                style: text.bodySmall,
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      DuoBadge('${(ratio * 100).round()}%',
+                          color: duo.positive),
+                    ]),
+                    const SizedBox(height: 14),
+                    DuoProgressBar(value: ratio, color: duo.positive),
+                    const SizedBox(height: 10),
+                    Text.rich(TextSpan(children: [
+                      TextSpan(
+                        text: money(g.savedAmountMinor, g.currency),
+                        style: text.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      TextSpan(
+                        text: ' / ${money(g.targetAmountMinor, g.currency)}',
+                        style: text.bodySmall,
+                      ),
+                    ])),
+                    const SizedBox(height: 12),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      FilledButton.tonalIcon(
                           onPressed: () =>
                               _edit(db, me, goal: g, savings: true),
-                          child: Text(
+                          icon: const Icon(Icons.savings_outlined, size: 18),
+                          label: Text(
                               l.t('Record savings', 'Megtakarítás rögzítése'))),
-                      TextButton(
+                      OutlinedButton(
                           onPressed: () => _edit(db, me, goal: g),
                           child: Text(l.t('Edit', 'Szerkesztés'))),
                       TextButton(
                           onPressed: () => _remove(db, g),
                           child: Text(l.t('Archive', 'Archiválás'))),
                     ]),
-                  ])),
-          ]),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
     );
   }
 }

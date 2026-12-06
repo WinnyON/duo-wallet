@@ -112,7 +112,7 @@ void main() {
   }
 
   testWidgets(
-      'light-only UI uses white surfaces and consistent 48dp transfer controls',
+      'light-only UI uses layered light surfaces and consistent 48dp transfer controls',
       (tester) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
@@ -126,12 +126,12 @@ void main() {
     expect(size.height, lessThanOrEqualTo(56));
     final theme = Theme.of(tester.element(button));
     expect(theme.brightness, Brightness.light);
-    expect(theme.scaffoldBackgroundColor, Colors.white);
+    expect(theme.scaffoldBackgroundColor, const Color(0xFFF4F6FA));
     expect(theme.colorScheme.surface, Colors.white);
-    expect(theme.extension<DuoColors>()!.well, Colors.white);
+    expect(theme.extension<DuoColors>()!.well, const Color(0xFFEFF3F8));
     final shape = theme.outlinedButtonTheme.style!.shape!.resolve({})
         as RoundedRectangleBorder;
-    expect(shape.borderRadius, BorderRadius.circular(8));
+    expect(shape.borderRadius, BorderRadius.circular(12));
   });
 
   testWidgets('Pressable is focusable and keyboard activation fires once',

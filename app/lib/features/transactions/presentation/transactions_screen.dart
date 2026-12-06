@@ -134,258 +134,429 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           _search.clear();
           _dates = transactionPeriod(DateTime.now(), TransactionPeriod.month);
         });
+    final text = Theme.of(context).textTheme;
+    final duo = context.duo;
+    final scheme = Theme.of(context).colorScheme;
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
+
+    // Group page rows by calendar day for clean date-grouped cards.
+    final dayGroups = <({DateTime date, List<Txn> items})>[];
+    for (final t in pageRows) {
+      if (dayGroups.isEmpty ||
+          !DateUtils.isSameDay(dayGroups.last.date, t.occurredOn)) {
+        dayGroups.add((date: t.occurredOn, items: [t]));
+      } else {
+        dayGroups.last.items.add(t);
+      }
+    }
+
+    Widget summaryMetric(String label, String formatted,
+            {Key? valueKey, Color? color}) =>
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label,
+                style: text.labelSmall?.copyWith(color: duo.muted),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                formatted,
+                key: valueKey,
+                style: text.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: color ?? scheme.onSurface,
+                ),
+              ),
+            ),
+          ],
+        );
+
     return Scaffold(
-        appBar: AppBar(
-            leading: IconButton(
-                onPressed: () => AppShell.openDrawer(context),
-                icon: const Icon(Icons.menu),
-                tooltip:
-                    MaterialLocalizations.of(context).openAppDrawerTooltip),
-            title: Text(l10n.transactions),
-            actions: [
-              IconButton(
-                  onPressed: () => TransferSheet.show(context),
-                  icon: const Icon(Icons.swap_horiz),
-                  tooltip: l10n.transfer)
-            ]),
-        body: ListView(
-            controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
-            children: [
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final view in ExpenseView.values)
-                  ChoiceChip(
-                      selected: _selectedView == view,
-                      label: Text(switch (view) {
-                        ExpenseView.together => l10n.viewTogether,
-                        ExpenseView.individual => l10n.viewIndividual,
-                        ExpenseView.myTotal => l10n.viewMyTotal
-                      }),
-                      onSelected: (_) => setState(() {
-                            _selectedView = view;
+      appBar: AppBar(
+        leading: IconButton(
+            onPressed: () => AppShell.openDrawer(context),
+            icon: const Icon(Icons.menu),
+            tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip),
+        title: Text(l10n.transactions),
+        actions: [
+          IconButton(
+              onPressed: () => TransferSheet.show(context),
+              icon: const Icon(Icons.swap_horiz),
+              tooltip: l10n.transfer),
+          IconButton(
+              onPressed: () => QuickAddTransactionSheet.show(context),
+              icon: const Icon(Icons.add),
+              tooltip: l10n.quickAdd),
+        ],
+      ),
+      body: ListView(
+        controller: _scroll,
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final view in ExpenseView.values)
+              ChoiceChip(
+                  selected: _selectedView == view,
+                  label: Text(switch (view) {
+                    ExpenseView.together => l10n.viewTogether,
+                    ExpenseView.individual => l10n.viewIndividual,
+                    ExpenseView.myTotal => l10n.viewMyTotal
+                  }),
+                  onSelected: (_) => setState(() {
+                        _selectedView = view;
+                        _page = 0;
+                      }))
+          ]),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _search,
+            onChanged: (_) => setState(() => _page = 0),
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: Colors.white,
+              hintText: l10n.t('Search merchant, note or tag',
+                  'Kereskedő, megjegyzés vagy címke keresése'),
+              prefixIcon: Icon(Icons.search_rounded, color: duo.muted),
+              suffixIcon: query.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () => setState(() {
+                            _search.clear();
                             _page = 0;
-                          }))
-              ]),
-              const SizedBox(height: 12),
-              TextField(
-                  controller: _search,
-                  onChanged: (_) => setState(() => _page = 0),
-                  decoration: InputDecoration(
-                      labelText: l10n.t('Search merchant, note or tag',
-                          'Kereskedő, megjegyzés vagy címke keresése'),
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: query.isEmpty
-                          ? null
-                          : IconButton(
-                              onPressed: () => setState(() {
-                                    _search.clear();
-                                    _page = 0;
-                                  }),
-                              icon: const Icon(Icons.clear),
-                              tooltip:
-                                  l10n.t('Clear search', 'Keresés törlése')))),
-              Wrap(spacing: 8, children: [
-                TextButton.icon(
-                    onPressed: () async {
-                      final dates = await showTransactionPeriodPicker(
-                          context: context, initialRange: _dates);
-                      if (dates != null && mounted) {
-                        setState(() {
-                          _dates = dates;
-                          _page = 0;
-                        });
-                      }
-                    },
-                    icon: const Icon(Icons.date_range),
-                    label: Text(_dates == null
-                        ? l10n.t('All dates · choose period',
-                            'Minden dátum · időszak választása')
-                        : '${MaterialLocalizations.of(context).formatShortDate(_dates!.start)} – ${MaterialLocalizations.of(context).formatShortDate(_dates!.end)}')),
-                if (query.isNotEmpty || _dates != null)
-                  TextButton(
-                      onPressed: reset,
-                      child: Text(l10n.t('Clear filters', 'Szűrők törlése')))
-              ]),
-              DuoSection(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                    Text(_dates == null
-                        ? l10n.t('All-time spending · current filters',
-                            'Összes eddigi kiadás · aktuális szűrők')
-                        : l10n.t('Period spending · current filters',
-                            'Időszak kiadásai · aktuális szűrők')),
-                    const SizedBox(height: 8),
-                    Text(Money(total).format(locale: locale, hideAmounts: hide),
-                        key: const ValueKey('transaction-spending-total'),
-                        style: Theme.of(context).textTheme.headlineSmall),
-                    const SizedBox(height: 16),
-                    Text(_dates == null
-                        ? l10n.t('All-time income · current filters',
-                            'Összes eddigi bevétel · aktuális szűrők')
-                        : l10n.t('Period income · current filters',
-                            'Időszak bevételei · aktuális szűrők')),
-                    const SizedBox(height: 8),
-                    Text(
+                          }),
+                      icon: const Icon(Icons.clear),
+                      tooltip: l10n.t('Clear search', 'Keresés törlése')),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  side: BorderSide(color: duo.hairline),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+                onPressed: () async {
+                  final dates = await showTransactionPeriodPicker(
+                      context: context, initialRange: _dates);
+                  if (dates != null && mounted) {
+                    setState(() {
+                      _dates = dates;
+                      _page = 0;
+                    });
+                  }
+                },
+                icon: const Icon(Icons.calendar_today_outlined, size: 17),
+                label: Text(_dates == null
+                    ? l10n.t('All dates · choose period',
+                        'Minden dátum · időszak választása')
+                    : '${MaterialLocalizations.of(context).formatShortDate(_dates!.start)} – ${MaterialLocalizations.of(context).formatShortDate(_dates!.end)}'),
+              ),
+              if (query.isNotEmpty || _dates != null)
+                TextButton(
+                    onPressed: reset,
+                    child: Text(l10n.t('Clear filters', 'Szűrők törlése'))),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Compact Cash-Flow Summary Card
+          DuoCard(
+            padding: const EdgeInsets.all(16),
+            margin: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _dates == null
+                      ? l10n.t('All-time spending · current filters',
+                          'Összes eddigi kiadás · aktuális szűrők')
+                      : l10n.t('Period spending · current filters',
+                          'Időszak kiadásai · aktuális szűrők'),
+                  style: text.labelMedium?.copyWith(color: duo.muted),
+                ),
+                const SizedBox(height: 12),
+                if (largeText)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      summaryMetric(
+                        l10n.expense,
+                        Money(total).format(locale: locale, hideAmounts: hide),
+                        valueKey: const ValueKey('transaction-spending-total'),
+                      ),
+                      const SizedBox(height: 10),
+                      summaryMetric(
+                        l10n.income,
                         Money(income).format(locale: locale, hideAmounts: hide),
-                        key: const ValueKey('transaction-income-total'),
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
-                            ?.copyWith(color: context.duo.positive)),
-                    const SizedBox(height: 12),
-                    Text(
-                        '${l10n.t('Balance', 'Egyenleg')}: ${Money(income - total).format(locale: locale, hideAmounts: hide)}'),
-                  ])),
-              const SizedBox(height: 12),
-              if (rows.isEmpty)
-                DuoSection(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                      Text(l10n.t('No matching transactions.',
-                          'Nincs megfelelő tranzakció.')),
-                      const SizedBox(height: 8),
-                      if (query.isNotEmpty || _dates != null)
-                        OutlinedButton(
-                            onPressed: reset,
-                            child:
-                                Text(l10n.t('Clear filters', 'Szűrők törlése')))
-                      else
-                        FilledButton(
-                            onPressed: () =>
-                                QuickAddTransactionSheet.show(context),
-                            child: Text(l10n.quickAdd))
-                    ])),
-              for (var index = 0; index < pageRows.length; index++) ...[
-                if (index == 0 ||
-                    !DateUtils.isSameDay(pageRows[index - 1].occurredOn,
-                        pageRows[index].occurredOn))
-                  Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                          MaterialLocalizations.of(context)
-                              .formatFullDate(pageRows[index].occurredOn),
-                          style: Theme.of(context).textTheme.titleSmall)),
-                Builder(builder: (context) {
-                  final t = pageRows[index];
-                  final category = t.categoryId == null
-                      ? null
-                      : db.findCategory(t.categoryId!);
-                  final title = t.merchant?.isNotEmpty == true
-                      ? t.merchant!
-                      : category?.localizedName(locale) ??
-                          (t.kind == TxnKind.transfer
-                              ? l10n.transfer
-                              : t.kind == TxnKind.income
-                                  ? l10n.income
-                                  : l10n.expense);
-                  final source = db.findAccount(t.accountId);
-                  final accountLabel = source != null &&
-                          (source.isCommon || source.ownerId == me)
-                      ? source.name
-                      : l10n.partnerPersonalAccount;
-                  final value = t.kind == TxnKind.expense
-                      ? amountFor(t, _selectedView, me)
-                      : t.kind == TxnKind.income
-                          ? incomeFor(t, _selectedView, me)
-                          : t.baseAmountMinor;
-                  return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: DuoSection(
-                          key: ValueKey('transaction-row-${t.id}'),
-                          onTap: () => showTransactionDetails(context, t),
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                          child: Text(title,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .titleMedium,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis)),
-                                      PopupMenuButton<String>(
-                                          tooltip:
-                                              l10n.t('Options', 'Műveletek'),
-                                          onSelected: (action) {
-                                            if (action == 'edit') {
-                                              QuickAddTransactionSheet.show(
-                                                  context,
-                                                  existing: t);
-                                            } else {
-                                              confirmDeleteTransaction(
-                                                  context, db, t);
-                                            }
-                                          },
-                                          itemBuilder: (_) => [
-                                                PopupMenuItem(
-                                                    value: 'edit',
-                                                    child: Text(l10n.t('Edit',
-                                                        'Szerkesztés'))),
-                                                PopupMenuItem(
-                                                    value: 'delete',
-                                                    child: Text(l10n.t(
-                                                        'Delete', 'Törlés')))
-                                              ])
-                                    ]),
-                                Text(
-                                    '${t.kind == TxnKind.income ? '+' : t.kind == TxnKind.expense ? '−' : ''}${Money(value).format(locale: locale, hideAmounts: hide)}',
-                                    style:
-                                        Theme.of(context).textTheme.titleLarge),
-                                if (t.currency != CurrencyCode.huf)
-                                  Text(Money(t.amountMinor, t.currency).format(
-                                      locale: locale, hideAmounts: hide)),
-                                Text(
-                                    '${db.findProfile(t.paidBy)?.displayName ?? t.paidBy} · $accountLabel',
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis),
-                                if (t.note?.isNotEmpty == true)
-                                  Text(t.note!,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis),
-                                if (t.tags.isNotEmpty)
-                                  Text(t.tags.join(' · '),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis),
-                              ])));
-                }),
+                        valueKey: const ValueKey('transaction-income-total'),
+                        color: duo.positive,
+                      ),
+                      const SizedBox(height: 10),
+                      summaryMetric(
+                        l10n.t('Balance', 'Egyenleg'),
+                        Money(income - total)
+                            .format(locale: locale, hideAmounts: hide),
+                        color: income - total >= 0 ? duo.positive : duo.negative,
+                      ),
+                    ],
+                  )
+                else
+                  DuoWell(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: summaryMetric(
+                            l10n.expense,
+                            Money(total)
+                                .format(locale: locale, hideAmounts: hide),
+                            valueKey:
+                                const ValueKey('transaction-spending-total'),
+                          ),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 32,
+                          margin: const EdgeInsets.symmetric(horizontal: 8),
+                          color: duo.hairline,
+                        ),
+                        Expanded(
+                          child: summaryMetric(
+                            l10n.income,
+                            Money(income)
+                                .format(locale: locale, hideAmounts: hide),
+                            valueKey:
+                                const ValueKey('transaction-income-total'),
+                            color: duo.positive,
+                          ),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 32,
+                          margin: const EdgeInsets.symmetric(horizontal: 8),
+                          color: duo.hairline,
+                        ),
+                        Expanded(
+                          child: summaryMetric(
+                            l10n.t('Balance', 'Egyenleg'),
+                            Money(income - total)
+                                .format(locale: locale, hideAmounts: hide),
+                            color: income - total >= 0
+                                ? duo.positive
+                                : duo.negative,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
-              if (rows.isNotEmpty)
-                Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Column(children: [
-                      Text(l10n.t(
-                          '${pageStart + 1}–${pageStart + pageRows.length} of ${rows.length} entries',
-                          '${rows.length} tételből ${pageStart + 1}–${pageStart + pageRows.length}')),
-                      Wrap(
-                          spacing: 12,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            OutlinedButton.icon(
-                                onPressed: currentPage > 0
-                                    ? () => goToPage(currentPage - 1)
-                                    : null,
-                                icon: const Icon(Icons.chevron_left),
-                                label: Text(l10n.t('Previous', 'Előző'))),
-                            Text('${currentPage + 1} / $pageCount'),
-                            OutlinedButton.icon(
-                                onPressed: currentPage + 1 < pageCount
-                                    ? () => goToPage(currentPage + 1)
-                                    : null,
-                                icon: const Icon(Icons.chevron_right),
-                                label: Text(l10n.t('Next', 'Következő'))),
-                          ]),
-                    ])),
-            ]),
-        floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => QuickAddTransactionSheet.show(context),
-            icon: const Icon(Icons.add),
-            label: Text(l10n.quickAdd)));
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          if (rows.isEmpty)
+            DuoCard(
+              padding: const EdgeInsets.all(24),
+              margin: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  DuoIconBox(Icons.receipt_long_outlined,
+                      color: duo.muted, size: 44),
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.t('No matching transactions.',
+                        'Nincs megfelelő tranzakció.'),
+                    style: text.titleSmall,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 14),
+                  if (query.isNotEmpty || _dates != null)
+                    OutlinedButton(
+                        onPressed: reset,
+                        child: Text(l10n.t('Clear filters', 'Szűrők törlése')))
+                  else
+                    FilledButton.icon(
+                        onPressed: () => QuickAddTransactionSheet.show(context),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: Text(l10n.quickAdd)),
+                ],
+              ),
+            ),
+
+          for (final group in dayGroups) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
+              child: Text(
+                MaterialLocalizations.of(context).formatFullDate(group.date),
+                style: text.labelMedium?.copyWith(
+                  color: duo.muted,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            DuoCard(
+              padding: EdgeInsets.zero,
+              margin: const EdgeInsets.only(bottom: 8),
+              child: Column(
+                children: [
+                  for (var i = 0; i < group.items.length; i++) ...[
+                    if (i > 0) const Divider(indent: 68),
+                    Builder(builder: (context) {
+                      final t = group.items[i];
+                      final category = t.categoryId == null
+                          ? null
+                          : db.findCategory(t.categoryId!);
+                      final title = t.merchant?.isNotEmpty == true
+                          ? t.merchant!
+                          : category?.localizedName(locale) ??
+                              (t.kind == TxnKind.transfer
+                                  ? l10n.transfer
+                                  : t.kind == TxnKind.income
+                                      ? l10n.income
+                                      : l10n.expense);
+                      final source = db.findAccount(t.accountId);
+                      final accountLabel = source != null &&
+                              (source.isCommon || source.ownerId == me)
+                          ? source.name
+                          : l10n.partnerPersonalAccount;
+                      final value = t.kind == TxnKind.expense
+                          ? amountFor(t, _selectedView, me)
+                          : t.kind == TxnKind.income
+                              ? incomeFor(t, _selectedView, me)
+                              : t.baseAmountMinor;
+                      final accent = t.kind == TxnKind.income
+                          ? duo.positive
+                          : t.kind == TxnKind.transfer
+                              ? scheme.primary
+                              : parseHexColor(category?.color, duo.icon);
+                      final payerName =
+                          db.findProfile(t.paidBy)?.displayName ?? t.paidBy;
+                      final subtitleParts = <String>[
+                        '$payerName · $accountLabel',
+                        if (t.note?.isNotEmpty == true) t.note!,
+                        if (t.tags.isNotEmpty) t.tags.join(' · '),
+                      ];
+                      return KeyedSubtree(
+                        key: ValueKey('transaction-row-${t.id}'),
+                        child: DuoMoneyRow(
+                          padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+                          leading: MerchantAvatar(
+                            icon: categoryIconFor(category?.icon,
+                                fallbackKind: t.kind),
+                            customColor: accent,
+                            size: 40,
+                          ),
+                          title: title,
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                subtitleParts.first,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (subtitleParts.length > 1)
+                                Text(
+                                  subtitleParts.skip(1).join(' · '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.labelSmall
+                                      ?.copyWith(color: duo.muted),
+                                ),
+                            ],
+                          ),
+                          amount:
+                              '${t.kind == TxnKind.income ? '+' : t.kind == TxnKind.expense ? '−' : ''}${Money(value).format(locale: locale, hideAmounts: hide)}',
+                          amountColor:
+                              t.kind == TxnKind.income ? duo.positive : null,
+                          amountSubtitle: t.currency != CurrencyCode.huf
+                              ? Money(t.amountMinor, t.currency)
+                                  .format(locale: locale, hideAmounts: hide)
+                              : null,
+                          trailing: PopupMenuButton<String>(
+                            tooltip: l10n.t('Options', 'Műveletek'),
+                            icon: Icon(Icons.more_vert_rounded,
+                                size: 20, color: duo.muted),
+                            onSelected: (action) {
+                              if (action == 'edit') {
+                                QuickAddTransactionSheet.show(context,
+                                    existing: t);
+                              } else {
+                                confirmDeleteTransaction(context, db, t);
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              PopupMenuItem(
+                                  value: 'edit',
+                                  child: Text(l10n.t('Edit', 'Szerkesztés'))),
+                              PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text(l10n.t('Delete', 'Törlés'))),
+                            ],
+                          ),
+                          onTap: () => showTransactionDetails(context, t),
+                        ),
+                      );
+                    }),
+                  ],
+                ],
+              ),
+            ),
+          ],
+
+          if (rows.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Column(children: [
+                Text(
+                  l10n.t(
+                      '${pageStart + 1}–${pageStart + pageRows.length} of ${rows.length} entries',
+                      '${rows.length} tételből ${pageStart + 1}–${pageStart + pageRows.length}'),
+                  style: text.bodySmall,
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    OutlinedButton.icon(
+                        onPressed: currentPage > 0
+                            ? () => goToPage(currentPage - 1)
+                            : null,
+                        icon: const Icon(Icons.chevron_left),
+                        label: Text(l10n.t('Previous', 'Előző'))),
+                    Text('${currentPage + 1} / $pageCount',
+                        style: text.labelLarge),
+                    OutlinedButton.icon(
+                        onPressed: currentPage + 1 < pageCount
+                            ? () => goToPage(currentPage + 1)
+                            : null,
+                        icon: const Icon(Icons.chevron_right),
+                        label: Text(l10n.t('Next', 'Következő'))),
+                  ],
+                ),
+              ]),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -434,8 +605,61 @@ Future<void> showTransactionDetails(
             final category = transaction.categoryId == null
                 ? null
                 : db.findCategory(transaction.categoryId!);
+            final text = Theme.of(ctx).textTheme;
+            final duo = ctx.duo;
+            final scheme = Theme.of(ctx).colorScheme;
+            final title = transaction.merchant?.isNotEmpty == true
+                ? transaction.merchant!
+                : category?.localizedName(locale) ??
+                    (transaction.kind == TxnKind.transfer
+                        ? l10n.transfer
+                        : transaction.kind == TxnKind.income
+                            ? l10n.income
+                            : l10n.expense);
+            final accent = transaction.kind == TxnKind.income
+                ? duo.positive
+                : transaction.kind == TxnKind.transfer
+                    ? scheme.primary
+                    : parseHexColor(category?.color, duo.icon);
+            final source = db.findAccount(transaction.accountId);
+            final accountLabel = source != null &&
+                    (source.isCommon || source.ownerId == meId)
+                ? source.name
+                : l10n.partnerPersonalAccount;
+            final payerName = db.findProfile(transaction.paidBy)?.displayName ??
+                transaction.paidBy;
+            final prefix = transaction.kind == TxnKind.income
+                ? '+'
+                : transaction.kind == TxnKind.expense
+                    ? '−'
+                    : '';
+
+            Widget detailRow(String label, String value) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: Text(label,
+                            style: text.bodySmall?.copyWith(color: duo.muted)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          value,
+                          textAlign: TextAlign.end,
+                          style: text.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+
             return SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                 child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -445,60 +669,111 @@ Future<void> showTransactionDetails(
                             child: Text(
                                 l10n.t('Transaction details',
                                     'Tranzakció részletei'),
-                                style: Theme.of(ctx).textTheme.titleLarge)),
+                                style: text.titleLarge)),
                         IconButton(
                             onPressed: () => Navigator.pop(ctx),
                             icon: const Icon(Icons.close),
                             tooltip: l10n.t('Close', 'Bezárás'))
                       ]),
-                      Text(
-                          transaction.merchant ??
-                              category?.localizedName(locale) ??
-                              (transaction.kind == TxnKind.transfer
-                                  ? l10n.transfer
-                                  : transaction.kind == TxnKind.income
-                                      ? l10n.income
-                                      : l10n.expense),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(ctx).textTheme.titleMedium),
                       const SizedBox(height: 12),
-                      Text(
-                          Money(transaction.amountMinor, transaction.currency)
-                              .format(locale: locale, hideAmounts: hide),
-                          style: Theme.of(ctx).textTheme.headlineSmall),
-                      Text(MaterialLocalizations.of(ctx)
-                          .formatFullDate(transaction.occurredOn)),
-                      if (category != null)
-                        Text(category.localizedName(locale)),
-                      if (transaction.note?.isNotEmpty == true)
-                        Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Text(transaction.note!,
-                                maxLines: 6, overflow: TextOverflow.ellipsis)),
-                      if (transaction.tags.isNotEmpty)
-                        Text(transaction.tags.join(' · '),
-                            maxLines: 3, overflow: TextOverflow.ellipsis),
+                      Row(children: [
+                        MerchantAvatar(
+                          icon: categoryIconFor(category?.icon,
+                              fallbackKind: transaction.kind),
+                          customColor: accent,
+                          size: 46,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.titleMedium),
+                              const SizedBox(height: 2),
+                              DuoBadge(
+                                transaction.scope == Scope.together
+                                    ? l10n.viewTogether
+                                    : l10n.viewIndividual,
+                                color: transaction.scope == Scope.together
+                                    ? scheme.primary
+                                    : duo.muted,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ]),
                       const SizedBox(height: 16),
-                      Wrap(spacing: 12, runSpacing: 8, children: [
-                        FilledButton.icon(
-                            onPressed: () {
-                              Navigator.pop(ctx);
-                              QuickAddTransactionSheet.show(context,
-                                  existing: transaction);
-                            },
-                            icon: const Icon(Icons.edit_outlined),
-                            label: Text(l10n.t('Edit', 'Szerkesztés'))),
-                        OutlinedButton.icon(
-                            onPressed: () async {
-                              if (await confirmDeleteTransaction(
-                                      ctx, db, transaction) &&
-                                  ctx.mounted) {
+                      Text(
+                        '$prefix${Money(transaction.amountMinor, transaction.currency).format(locale: locale, hideAmounts: hide)}',
+                        style: text.headlineMedium?.copyWith(
+                          color: transaction.kind == TxnKind.income
+                              ? duo.positive
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      DuoWell(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            detailRow(
+                                l10n.t('Date', 'Dátum'),
+                                MaterialLocalizations.of(ctx)
+                                    .formatFullDate(transaction.occurredOn)),
+                            if (category != null) ...[
+                              const Divider(),
+                              detailRow(l10n.t('Category', 'Kategória'),
+                                  category.localizedName(locale)),
+                            ],
+                            const Divider(),
+                            detailRow(l10n.t('Account', 'Számla'), accountLabel),
+                            const Divider(),
+                            detailRow(l10n.t('Paid by', 'Fizette'), payerName),
+                            if (transaction.note?.isNotEmpty == true) ...[
+                              const Divider(),
+                              detailRow(l10n.t('Note', 'Megjegyzés'),
+                                  transaction.note!),
+                            ],
+                            if (transaction.tags.isNotEmpty) ...[
+                              const Divider(),
+                              detailRow(l10n.t('Tags', 'Címkék'),
+                                  transaction.tags.join(' · ')),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Row(children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                              onPressed: () {
                                 Navigator.pop(ctx);
-                              }
-                            },
-                            icon: const Icon(Icons.delete_outline),
-                            label: Text(l10n.t('Delete', 'Törlés'))),
+                                QuickAddTransactionSheet.show(context,
+                                    existing: transaction);
+                              },
+                              icon: const Icon(Icons.edit_outlined, size: 18),
+                              label: Text(l10n.t('Edit', 'Szerkesztés'))),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                  foregroundColor: duo.negative),
+                              onPressed: () async {
+                                if (await confirmDeleteTransaction(
+                                        ctx, db, transaction) &&
+                                    ctx.mounted) {
+                                  Navigator.pop(ctx);
+                                }
+                              },
+                              icon: const Icon(Icons.delete_outline, size: 18),
+                              label: Text(l10n.t('Delete', 'Törlés'))),
+                        ),
                       ]),
                     ]));
           }));
@@ -861,53 +1136,80 @@ class _QuickAddTransactionSheetState
                                     }),
                             ]),
                           const SizedBox(height: 12),
-                          TextFormField(
-                              controller: _amountCtrl,
-                              focusNode: _amountFocus,
-                              autofocus: false,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                      decimal: true),
-                              decoration: InputDecoration(
-                                  labelText: l10n.t('Amount', 'Összeg')),
-                              validator: (v) => parsePositiveAmount(v ?? '') ==
-                                          null ||
-                                      Money.fromMajor(
-                                                  parsePositiveAmount(v ?? '')!,
-                                                  _currency)
-                                              .amountMinor <=
-                                          0
-                                  ? error
-                                  : null),
-                          const SizedBox(height: 12),
-                          DropdownButtonFormField<CurrencyCode>(
-                              isExpanded: true,
-                              initialValue: _currency,
-                              decoration: InputDecoration(
-                                  labelText: l10n.t('Currency', 'Pénznem')),
-                              items: CurrencyCode.values
-                                  .map((c) => DropdownMenuItem(
-                                      value: c, child: Text(c.code)))
-                                  .toList(),
-                              onChanged: partnerPaid
-                                  ? null
-                                  : (c) {
-                                      if (c != null) {
-                                        setState(() {
-                                          _currency = c;
-                                          _fxRateCtrl.text = ref
-                                              .read(fxServiceProvider)
-                                              .getRate(c, CurrencyCode.huf)
-                                              .rate
-                                              .toString();
-                                        });
-                                      }
-                                    }),
+                          Builder(builder: (context) {
+                            final amountField = TextFormField(
+                                controller: _amountCtrl,
+                                focusNode: _amountFocus,
+                                autofocus: false,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                        decimal: true),
+                                decoration: InputDecoration(
+                                    labelText: l10n.t('Amount', 'Összeg')),
+                                validator: (v) =>
+                                    parsePositiveAmount(v ?? '') == null ||
+                                            Money.fromMajor(
+                                                        parsePositiveAmount(
+                                                            v ?? '')!,
+                                                        _currency)
+                                                    .amountMinor <=
+                                                0
+                                        ? error
+                                        : null);
+                            final currencyField =
+                                DropdownButtonFormField<CurrencyCode>(
+                                    isExpanded: true,
+                                    initialValue: _currency,
+                                    decoration: InputDecoration(
+                                        labelText:
+                                            l10n.t('Currency', 'Pénznem')),
+                                    items: CurrencyCode.values
+                                        .map((c) => DropdownMenuItem(
+                                            value: c, child: Text(c.code)))
+                                        .toList(),
+                                    onChanged: partnerPaid
+                                        ? null
+                                        : (c) {
+                                            if (c != null) {
+                                              setState(() {
+                                                _currency = c;
+                                                _fxRateCtrl.text = ref
+                                                    .read(fxServiceProvider)
+                                                    .getRate(
+                                                        c, CurrencyCode.huf)
+                                                    .rate
+                                                    .toString();
+                                              });
+                                            }
+                                          });
+                            if (MediaQuery.textScalerOf(context).scale(14) >
+                                20) {
+                              return Column(children: [
+                                amountField,
+                                const SizedBox(height: 12),
+                                currencyField
+                              ]);
+                            }
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(flex: 3, child: amountField),
+                                const SizedBox(width: 10),
+                                Expanded(flex: 2, child: currencyField),
+                              ],
+                            );
+                          }),
                           const SizedBox(height: 12),
                           if (partnerPaid)
-                            Text(l10n.t(
-                                'Paid by ${db.findProfile(e.paidBy)?.displayName ?? l10n.partnerPersonalAccount}. Original private account and split are preserved.',
-                                'Fizette: ${db.findProfile(e.paidBy)?.displayName ?? l10n.partnerPersonalAccount}. Az eredeti privát számla és megosztás megmarad.'))
+                            DuoWell(
+                              child: Text(l10n.t(
+                                  'Paid by ${db.findProfile(e.paidBy)?.displayName ?? l10n.partnerPersonalAccount}. Original private account and split are preserved.',
+                                  'Fizette: ${db.findProfile(e.paidBy)?.displayName ?? l10n.partnerPersonalAccount}. Az eredeti privát számla és megosztás megmarad.')),
+                            )
                           else
                             DropdownButtonFormField<String>(
                                 focusNode: _accountFocus,
@@ -945,20 +1247,7 @@ class _QuickAddTransactionSheetState
                                         _scope = Scope.together;
                                       }
                                     })),
-                          TextButton.icon(
-                              onPressed: () async {
-                                final date = await showDatePicker(
-                                    context: context,
-                                    initialDate: _occurredOn,
-                                    firstDate: DateTime(1900),
-                                    lastDate: DateTime(2200));
-                                if (date != null && mounted) {
-                                  setState(() => _occurredOn = date);
-                                }
-                              },
-                              icon: const Icon(Icons.calendar_today),
-                              label: Text(MaterialLocalizations.of(context)
-                                  .formatMediumDate(_occurredOn))),
+                          const SizedBox(height: 12),
                           DropdownButtonFormField<String>(
                               isExpanded: true,
                               key: ValueKey(_kind),
@@ -982,11 +1271,30 @@ class _QuickAddTransactionSheetState
                                   : null,
                               onChanged: (v) =>
                                   setState(() => _categoryId = v)),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                                onPressed: () async {
+                                  final date = await showDatePicker(
+                                      context: context,
+                                      initialDate: _occurredOn,
+                                      firstDate: DateTime(1900),
+                                      lastDate: DateTime(2200));
+                                  if (date != null && mounted) {
+                                    setState(() => _occurredOn = date);
+                                  }
+                                },
+                                icon: const Icon(Icons.calendar_today_outlined,
+                                    size: 18),
+                                label: Text(MaterialLocalizations.of(context)
+                                    .formatMediumDate(_occurredOn))),
+                          ),
                           if (_kind == TxnKind.expense &&
                               !partnerPaid &&
                               !common) ...[
-                            const SizedBox(height: 12),
-                            Wrap(spacing: 8, children: [
+                            const SizedBox(height: 6),
+                            Wrap(spacing: 8, runSpacing: 8, children: [
                               for (final scope in Scope.values)
                                 ChoiceChip(
                                     label: Text(scope == Scope.together
@@ -999,31 +1307,60 @@ class _QuickAddTransactionSheetState
                                         : (_) => setState(() => _scope = scope))
                             ]),
                             if (partner.isEmpty)
-                              Text(l10n.t('Invite a partner to split expenses.',
-                                  'Hívj meg egy társat a kiadások megosztásához.')),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                    l10n.t('Invite a partner to split expenses.',
+                                        'Hívj meg egy társat a kiadások megosztásához.'),
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall),
+                              ),
                             if (_scope == Scope.together &&
                                 partner.isNotEmpty) ...[
-                              Text(
-                                  '${db.findProfile(me)?.displayName ?? l10n.viewIndividual}: $_mySplitPct% / ${db.findProfile(partner)?.displayName ?? l10n.partnerPersonalAccount}: ${100 - _mySplitPct}%'),
-                              Slider(
-                                  value: _mySplitPct.toDouble(),
-                                  min: 0,
-                                  max: 100,
-                                  divisions: 20,
-                                  label: '$_mySplitPct%',
-                                  onChanged: (v) =>
-                                      setState(() => _mySplitPct = v.round()))
+                              const SizedBox(height: 10),
+                              DuoWell(
+                                padding: const EdgeInsets.fromLTRB(
+                                    14, 12, 14, 4),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      '${db.findProfile(me)?.displayName ?? l10n.viewIndividual}: $_mySplitPct% / ${db.findProfile(partner)?.displayName ?? l10n.partnerPersonalAccount}: ${100 - _mySplitPct}%',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall,
+                                    ),
+                                    Slider(
+                                        value: _mySplitPct.toDouble(),
+                                        min: 0,
+                                        max: 100,
+                                        divisions: 20,
+                                        label: '$_mySplitPct%',
+                                        onChanged: (v) => setState(
+                                            () => _mySplitPct = v.round())),
+                                  ],
+                                ),
+                              ),
                             ],
                           ],
+                          const SizedBox(height: 6),
                           ExpansionTile(
                               key: ValueKey(_currency),
                               maintainState: true,
                               initiallyExpanded: _currency != CurrencyCode.huf,
+                              shape: const Border(),
+                              collapsedShape: const Border(),
                               tilePadding: EdgeInsets.zero,
-                              title: Text(l10n.t(
-                                  'Optional details', 'További részletek')),
+                              childrenPadding:
+                                  const EdgeInsets.only(top: 8, bottom: 8),
+                              title: Text(
+                                  l10n.t(
+                                      'Optional details', 'További részletek'),
+                                  style:
+                                      Theme.of(context).textTheme.titleSmall),
                               children: [
-                                if (_currency != CurrencyCode.huf)
+                                if (_currency != CurrencyCode.huf) ...[
                                   TextFormField(
                                       controller: _fxRateCtrl,
                                       focusNode: _rateFocus,
@@ -1037,16 +1374,20 @@ class _QuickAddTransactionSheetState
                                           parsePositiveRate(v ?? '') == null
                                               ? error
                                               : null),
+                                  const SizedBox(height: 12),
+                                ],
                                 TextFormField(
                                     controller: _merchantCtrl,
                                     decoration: InputDecoration(
                                         labelText: l10n.t('Merchant / title',
                                             'Kereskedő / megnevezés'))),
+                                const SizedBox(height: 12),
                                 TextFormField(
                                     controller: _noteCtrl,
                                     decoration: InputDecoration(
                                         labelText:
                                             l10n.t('Note', 'Megjegyzés'))),
+                                const SizedBox(height: 12),
                                 TextFormField(
                                     controller: _tagsCtrl,
                                     decoration: InputDecoration(

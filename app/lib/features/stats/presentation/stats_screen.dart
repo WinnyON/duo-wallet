@@ -244,17 +244,29 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             ]),
           ],
           const SizedBox(height: 12),
-          Text(
-              '${DateFormat.yMMMd(localeStr).format(rangeStart)} – ${DateFormat.yMMMd(localeStr).format(rangeEnd.subtract(const Duration(days: 1)))} • HUF'),
+          Padding(
+            padding: const EdgeInsets.only(left: 2, bottom: 8),
+            child: Text(
+              '${DateFormat.yMMMd(localeStr).format(rangeStart)} – ${DateFormat.yMMMd(localeStr).format(rangeEnd.subtract(const Duration(days: 1)))} • HUF',
+              style: textTheme.bodySmall,
+            ),
+          ),
           if (_view == ExpenseView.myTotal &&
               txns.any((t) =>
                   t.kind == TxnKind.income &&
                   (t.paidFromCommon || t.scope == Scope.together) &&
                   !t.baseShares.containsKey(meId)))
-            Text(l10n.t(
-                'Shared income without a recorded personal share is excluded from personal income.',
-                'A rögzített saját részesedés nélküli közös bevétel nem szerepel a saját bevételben.')),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                l10n.t(
+                    'Shared income without a recorded personal share is excluded from personal income.',
+                    'A rögzített saját részesedés nélküli közös bevétel nem szerepel a saját bevételben.'),
+                style: textTheme.bodySmall,
+              ),
+            ),
           SegmentedButton<ExpenseView>(
+            showSelectedIcon: false,
             segments: [
               ButtonSegment(
                 value: ExpenseView.together,
@@ -271,7 +283,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               _selectedPeriodStart = null;
             }),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
 
           // 1. Spend Overview + Continuous Trading Line Chart + DuoWell Summary Metrics
           DuoSection(
@@ -283,8 +295,11 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     trailing: ToggleButtons(
                         isSelected: [!_bars, _bars],
                         constraints:
-                            const BoxConstraints(minWidth: 48, minHeight: 48),
-                        borderRadius: BorderRadius.circular(8),
+                            const BoxConstraints(minWidth: 44, minHeight: 40),
+                        borderRadius: BorderRadius.circular(10),
+                        borderColor: duo.hairline,
+                        selectedBorderColor:
+                            Theme.of(context).colorScheme.primary,
                         selectedColor: Colors.white,
                         fillColor: Theme.of(context).colorScheme.primary,
                         onPressed: (index) =>
@@ -292,10 +307,10 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                         children: [
                           Tooltip(
                               message: l10n.t('Line chart', 'Vonaldiagram'),
-                              child: const Icon(Icons.show_chart)),
+                              child: const Icon(Icons.show_chart, size: 20)),
                           Tooltip(
                               message: l10n.t('Bar chart', 'Oszlopdiagram'),
-                              child: const Icon(Icons.bar_chart))
+                              child: const Icon(Icons.bar_chart, size: 20))
                         ])),
                 const SizedBox(height: 8),
                 DuoAmount(
@@ -303,7 +318,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   locale: localeStr,
                   hideAmounts: hideAmounts,
                   animate: true,
-                  fontSize: 36,
+                  fontSize: 34,
                 ),
                 const SizedBox(height: 14),
                 _CashFlowChart(
@@ -346,22 +361,35 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 ),
                 if (selected != null) ...[
                   const SizedBox(height: 12),
-                  Text(_bucketLabel(selected, localeStr),
-                      style: textTheme.titleSmall),
-                  const SizedBox(height: 6),
-                  Text(
-                      '${l10n.expense}: ${Money(selected.expenseMinor).format(locale: localeStr, hideAmounts: hideAmounts)}'),
-                  Text(
-                      '${l10n.income}: ${Money(selected.incomeMinor).format(locale: localeStr, hideAmounts: hideAmounts)}'),
-                  Text(
-                      '${l10n.t('Balance', 'Egyenleg')}: ${Money(selected.balanceMinor).format(locale: localeStr, hideAmounts: hideAmounts)}'),
-                  OutlinedButton.icon(
-                      onPressed: () => _openEntries(selected),
-                      icon: const Icon(Icons.receipt_long_outlined),
-                      label:
-                          Text(l10n.t('View entries', 'Tételek megtekintése'))),
+                  DuoWell(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(_bucketLabel(selected, localeStr),
+                            style: textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 6),
+                        Text(
+                            '${l10n.expense}: ${Money(selected.expenseMinor).format(locale: localeStr, hideAmounts: hideAmounts)}'),
+                        Text(
+                            '${l10n.income}: ${Money(selected.incomeMinor).format(locale: localeStr, hideAmounts: hideAmounts)}'),
+                        Text(
+                            '${l10n.t('Balance', 'Egyenleg')}: ${Money(selected.balanceMinor).format(locale: localeStr, hideAmounts: hideAmounts)}'),
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: OutlinedButton.icon(
+                              onPressed: () => _openEntries(selected),
+                              icon: const Icon(Icons.receipt_long_outlined,
+                                  size: 18),
+                              label: Text(l10n.t(
+                                  'View entries', 'Tételek megtekintése'))),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 DuoWell(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -416,12 +444,15 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               children: [
                 Text(
                   l10n.t('Category Breakdown', 'Kategória megoszlás'),
-                  style: textTheme.titleMedium,
+                  style: textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 16),
                 if (sortedCats.isEmpty)
-                  Text(l10n.t(
-                      'No expenses recorded.', 'Nincs rögzített kiadás.'))
+                  Text(
+                    l10n.t('No expenses recorded.', 'Nincs rögzített kiadás.'),
+                    style: textTheme.bodyMedium?.copyWith(color: duo.muted),
+                  )
                 else ...[
                   SizedBox(
                     height: 196,
@@ -440,7 +471,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                               return PieChartSectionData(
                                 value: entry.value.toDouble(),
                                 color: color,
-                                radius: 34,
+                                radius: 32,
                                 title: '',
                                 titleStyle: textTheme.labelSmall?.copyWith(
                                   color: Colors.white,
@@ -481,69 +512,64 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  DuoWell(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < sortedCats.length; i++) ...[
-                          if (i > 0) const Divider(height: 12),
-                          Builder(
-                            builder: (context) {
-                              final entry = sortedCats[i];
-                              final cat = db.findCategory(entry.key);
-                              final name = cat != null
-                                  ? cat.localizedName(localeStr)
-                                  : l10n.t('Uncategorized', 'Kategória nélkül');
-                              final color = cat != null
-                                  ? _parseColor(cat.color, duo.muted)
-                                  : duo.muted;
-                              final pct = totalSpendMinor > 0
-                                  ? (entry.value / totalSpendMinor * 100)
-                                      .round()
-                                  : 0;
-                              return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(children: [
-                                      Container(
-                                          width: 10,
-                                          height: 10,
-                                          decoration: BoxDecoration(
-                                              color: color,
-                                              shape: BoxShape.circle)),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                          child: Text(name,
-                                              style: textTheme.bodyMedium
-                                                  ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.w500))),
-                                    ]),
-                                    Wrap(
-                                        spacing: 8,
-                                        runSpacing: 6,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        children: [
-                                          DuoBadge('$pct%'),
-                                          Text(
-                                              Money(entry.value,
-                                                      CurrencyCode.huf)
-                                                  .format(
-                                                      locale: localeStr,
-                                                      hideAmounts: hideAmounts),
-                                              style: textTheme.titleSmall
-                                                  ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.w600)),
-                                        ]),
-                                  ]);
-                            },
-                          ),
-                        ],
+                  Column(
+                    children: [
+                      for (var i = 0; i < sortedCats.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 12),
+                        Builder(
+                          builder: (context) {
+                            final entry = sortedCats[i];
+                            final cat = db.findCategory(entry.key);
+                            final name = cat != null
+                                ? cat.localizedName(localeStr)
+                                : l10n.t('Uncategorized', 'Kategória nélkül');
+                            final color = cat != null
+                                ? _parseColor(cat.color, duo.muted)
+                                : duo.muted;
+                            final ratio = totalSpendMinor > 0
+                                ? (entry.value / totalSpendMinor).clamp(0.0, 1.0)
+                                : 0.0;
+                            final pct = (ratio * 100).round();
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(children: [
+                                  Container(
+                                      width: 10,
+                                      height: 10,
+                                      decoration: BoxDecoration(
+                                          color: color,
+                                          shape: BoxShape.circle)),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                      child: Text(name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: textTheme.bodyMedium?.copyWith(
+                                              fontWeight: FontWeight.w600))),
+                                  const SizedBox(width: 8),
+                                  DuoBadge('$pct%', color: color),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                      Money(entry.value, CurrencyCode.huf)
+                                          .format(
+                                              locale: localeStr,
+                                              hideAmounts: hideAmounts),
+                                      style: textTheme.titleSmall?.copyWith(
+                                          fontWeight: FontWeight.w700)),
+                                ]),
+                                const SizedBox(height: 6),
+                                DuoProgressBar(
+                                  progress: ratio,
+                                  color: color,
+                                  height: 5,
+                                ),
+                              ],
+                            );
+                          },
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ],
               ],
@@ -560,7 +586,8 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     'Shared vs Personal Ratio (My Cost)',
                     'Közös vs. Saját arány (Saját költség)',
                   ),
-                  style: textTheme.titleMedium,
+                  style: textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -575,6 +602,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   value: myCombinedMinor > 0
                       ? myShareTogetherMinor / myCombinedMinor
                       : 0.5,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ],
             ),
@@ -582,35 +610,41 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
           // 4. Top Merchants
           DuoSection(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   l10n.t('Top Merchants', 'Leggyakoribb kereskedők'),
-                  style: textTheme.titleMedium,
+                  style: textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 if (topMerchants.isEmpty)
-                  Text(l10n.t(
-                      'No merchant data yet.', 'Még nincs kereskedő adat.'))
-                else
-                  for (final m in topMerchants.take(5))
-                    ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: MerchantAvatar(
-                        name: m.key,
-                        category: 'Shopping',
-                      ),
-                      title: Text(m.key,
-                          style: textTheme.titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w600)),
-                      subtitle: Text(
-                          Money(m.value, CurrencyCode.huf).format(
-                              locale: localeStr, hideAmounts: hideAmounts),
-                          style: textTheme.titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w700)),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      l10n.t(
+                          'No merchant data yet.', 'Még nincs kereskedő adat.'),
+                      style: textTheme.bodyMedium?.copyWith(color: duo.muted),
                     ),
+                  )
+                else
+                  for (var i = 0; i < topMerchants.take(5).length; i++) ...[
+                    if (i > 0) const Divider(indent: 52),
+                    DuoMoneyRow(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      leading: MerchantAvatar(
+                        name: topMerchants[i].key,
+                        category: 'Shopping',
+                        size: 38,
+                      ),
+                      title: topMerchants[i].key,
+                      amount: Money(topMerchants[i].value, CurrencyCode.huf)
+                          .format(
+                              locale: localeStr, hideAmounts: hideAmounts),
+                    ),
+                  ],
               ],
             ),
           ),
@@ -622,32 +656,48 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               children: [
                 Text(
                   l10n.t('Financial Insights', 'Pénzügyi elemzések'),
-                  style: textTheme.titleMedium,
+                  style: textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 if (insights.isEmpty)
-                  Text(l10n.t('No active insights.', 'Nincs aktív elemzés.'))
+                  Text(
+                    l10n.t('No active insights.', 'Nincs aktív elemzés.'),
+                    style: textTheme.bodyMedium?.copyWith(color: duo.muted),
+                  )
                 else
-                  for (final item in insights)
-                    ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: DuoIconBox(
-                        switch (item.severity) {
-                          InsightSeverity.warning =>
-                            Icons.warning_amber_rounded,
-                          InsightSeverity.success => Icons.check_circle_outline,
-                          InsightSeverity.info => Icons.lightbulb_outline,
-                        },
-                        size: 24,
-                        color: switch (item.severity) {
-                          InsightSeverity.warning => duo.warning,
-                          InsightSeverity.success => duo.positive,
-                          InsightSeverity.info => duo.info,
-                        },
-                      ),
-                      title: Text(item.localizedTitle(localeStr)),
-                    ),
+                  for (var i = 0; i < insights.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 8),
+                    Builder(builder: (context) {
+                      final item = insights[i];
+                      final color = switch (item.severity) {
+                        InsightSeverity.warning => duo.warning,
+                        InsightSeverity.success => duo.positive,
+                        InsightSeverity.info => duo.info,
+                      };
+                      final icon = switch (item.severity) {
+                        InsightSeverity.warning => Icons.warning_amber_rounded,
+                        InsightSeverity.success => Icons.check_circle_outline,
+                        InsightSeverity.info => Icons.lightbulb_outline,
+                      };
+                      return DuoWell(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            DuoIconBox(icon, color: color, size: 34),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                item.localizedTitle(localeStr),
+                                style: textTheme.bodyMedium,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
               ],
             ),
           ),
@@ -705,6 +755,20 @@ class _CashFlowChart extends StatelessWidget {
   final String locale, expenseLabel, incomeLabel;
   final ValueChanged<int> onSelect;
 
+  String _shortAxis(double minorValue) {
+    if (hideAmounts) return '••';
+    final major = minorValue / 100.0;
+    if (major >= 1000000) {
+      final m = major / 1000000;
+      return '${m >= 10 ? m.round() : m.toStringAsFixed(1)}M';
+    }
+    if (major >= 1000) {
+      final k = major / 1000;
+      return '${k >= 10 ? k.round() : k.toStringAsFixed(1)}k';
+    }
+    return major.round().toString();
+  }
+
   @override
   Widget build(BuildContext context) {
     final duo = context.duo;
@@ -719,7 +783,7 @@ class _CashFlowChart extends StatelessWidget {
       leftTitles: AxisTitles(
           sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 48,
+              reservedSize: 44,
               interval: maxY / 3,
               getTitlesWidget: (value, meta) {
                 if (value <= 0 || value >= maxY * .98) {
@@ -727,12 +791,13 @@ class _CashFlowChart extends StatelessWidget {
                 }
                 return Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: Text(
-                        Money(value.round()).formatCompact(
-                            locale: locale, hideAmounts: hideAmounts),
-                        style: text.labelSmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis));
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(_shortAxis(value),
+                          style: text.labelSmall?.copyWith(color: duo.muted),
+                          maxLines: 1,
+                          overflow: TextOverflow.clip),
+                    ));
               })),
       bottomTitles: AxisTitles(
           sideTitles: SideTitles(

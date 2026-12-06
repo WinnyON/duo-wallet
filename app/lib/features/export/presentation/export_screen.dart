@@ -199,55 +199,56 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
               icon: const Icon(Icons.arrow_back),
               onPressed: () => AppShell.goBackOrHome(context)),
           title: Text(l.exportBackup)),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        if (ref.watch(productionModeProvider))
-          DuoSection(
-              child: Padding(
-                  padding: const EdgeInsets.all(16),
+      body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+          children: [
+            if (ref.watch(productionModeProvider))
+              DuoSection(
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(l.t('Private cloud backup', 'Privát felhőmentés'),
-                            style: Theme.of(context).textTheme.titleLarge),
-                        Text(l.t(
-                            'Stored in your private Supabase bucket folder. Only your authenticated account can read it. Database changes sync separately.',
-                            'A Supabase tárhely saját privát mappájában tárolva. Csak a bejelentkezett fiókod olvashatja. Az adatbázis módosításai külön szinkronizálódnak.')),
-                        FilledButton.icon(
-                            onPressed: _busy
-                                ? null
-                                : () => _cloudBackup(db, me, restore: false),
-                            icon: const Icon(Icons.cloud_upload_outlined),
-                            label: Text(l.t('Save private cloud backup',
-                                'Privát felhőmentés készítése'))),
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                            onPressed: _busy
-                                ? null
-                                : () => _cloudBackup(db, me, restore: true),
-                            icon: const Icon(Icons.cloud_download_outlined),
-                            label: Text(l.t('Review cloud backup for restore',
-                                'Felhőmentés ellenőrzése visszaállításhoz'))),
-                      ]))),
-        if (_status != null)
-          Semantics(
-              liveRegion: true,
-              child: DuoSection(
-                  child: Padding(
-                      padding: const EdgeInsets.all(16),
+                    Text(l.t('Private cloud backup', 'Privát felhőmentés'),
+                        style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(height: 6),
+                    Text(
+                      l.t(
+                          'Stored in your private Supabase bucket folder. Only your authenticated account can read it. Database changes sync separately.',
+                          'A Supabase tárhely saját privát mappájában tárolva. Csak a bejelentkezett fiókod olvashatja. Az adatbázis módosításai külön szinkronizálódnak.'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                        onPressed: _busy
+                            ? null
+                            : () => _cloudBackup(db, me, restore: false),
+                        icon: const Icon(Icons.cloud_upload_outlined),
+                        label: Text(l.t('Save private cloud backup',
+                            'Privát felhőmentés készítése'))),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                        onPressed: _busy
+                            ? null
+                            : () => _cloudBackup(db, me, restore: true),
+                        icon: const Icon(Icons.cloud_download_outlined),
+                        label: Text(l.t('Review cloud backup for restore',
+                            'Felhőmentés ellenőrzése visszaállításhoz'))),
+                  ])),
+            if (_status != null)
+              Semantics(
+                  liveRegion: true,
+                  child: DuoSection(
                       child: Row(children: [
-                        Icon(
-                            _failed
-                                ? Icons.error_outline
-                                : Icons.check_circle_outline,
-                            color: _failed
-                                ? Theme.of(context).colorScheme.error
-                                : context.duo.positive),
-                        const SizedBox(width: 12),
-                        Expanded(child: Text(_status!)),
-                      ])))),
-        DuoCard(
-            padding: EdgeInsets.zero,
-            child: Padding(
+                    Icon(
+                        _failed
+                            ? Icons.error_outline
+                            : Icons.check_circle_outline,
+                        color: _failed
+                            ? Theme.of(context).colorScheme.error
+                            : context.duo.positive),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(_status!)),
+                  ]))),
+            DuoCard(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -304,7 +305,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                       Text(l.t(
                           'Only your private records and shared household records are included. Transaction totals use HUF.',
                           'Csak a saját privát és a háztartás közös adatai kerülnek bele. A tranzakcióösszesítők pénzneme HUF.')),
-                      Wrap(spacing: 8, runSpacing: 4, children: [
+                      const SizedBox(height: 12),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
                         for (final name in sheets.keys)
                           ChoiceChip(
                               label: Text(
@@ -340,11 +342,14 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                               icon: const Icon(Icons.copy_all),
                               label: Text(l.t('Copy all sheets as text',
                                   'Minden munkalap másolása szövegként')))),
-                    ]))),
-        const SizedBox(height: 12),
-        Text(l.t('Preview · first 20 rows', 'Előnézet · első 20 sor'),
-            style: Theme.of(context).textTheme.titleMedium),
-        DuoSection(
+                    ])),
+        const SizedBox(height: 16),
+        Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(l.t('Preview · first 20 rows', 'Előnézet · első 20 sor'),
+                style: Theme.of(context).textTheme.titleMedium)),
+        DuoCard(
+            padding: const EdgeInsets.all(8),
             child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: DataTable(
@@ -365,46 +370,44 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                 ))),
         const SizedBox(height: 12),
         DuoCard(
-            padding: EdgeInsets.zero,
-            child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l.t('Local backup', 'Helyi biztonsági mentés'),
-                          style: Theme.of(context).textTheme.titleLarge),
-                      const SizedBox(height: 8),
-                      Text(l.t(
-                          ref.watch(productionModeProvider)
-                              ? 'Your data is encrypted on this device and changes sync with your household when connected. Clipboard copies contain readable financial data: paste only into a private file. Restoring merges matching IDs and queues the restored records for cloud sync.'
-                              : 'This demo keeps data in memory. Copy your visible data before closing the app, then paste it into a private file. The clipboard is temporary and may be accessible to other apps. Restore merges records by ID; matching records are replaced. It does not upload or sync them.',
-                          ref.watch(productionModeProvider)
-                              ? 'Az adatok ezen az eszközön titkosítva vannak, és kapcsolódáskor szinkronizálódnak a háztartással. A vágólap olvasható pénzügyi adatokat tartalmaz: csak privát fájlba illeszd. A visszaállítás azonosító szerint egyesít és felhőszinkronizálásra sorba állítja a tételeket.'
-                              : 'A demó a memóriában tárolja az adatokat. Bezárás előtt másold ki a látható adatokat, majd illeszd be egy privát fájlba. A vágólap ideiglenes és más alkalmazások is elérhetik. A visszaállítás azonosító szerint egyesít, az egyező tételeket felülírja. Nem tölt fel és nem szinkronizál.')),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.tonalIcon(
-                              onPressed: _busy
-                                  ? null
-                                  : () => _copy(
-                                      const JsonEncoder.withIndent('  ')
-                                          .convert(
-                                              db.exportVisibleJson(meId: me)),
-                                      l.t('JSON copied. Paste it into a private file to keep it.',
-                                          'JSON másolva. A megőrzéshez illeszd be privát fájlba.')),
-                              icon: const Icon(Icons.copy),
-                              label: Text(l.t('Copy JSON backup',
-                                  'JSON mentés másolása')))),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                              onPressed: _busy ? null : () => _restore(db, me),
-                              icon: const Icon(Icons.restore),
-                              label: Text(l.t('Restore JSON backup',
-                                  'JSON mentés visszaállítása')))),
-                    ]))),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.t('Local backup', 'Helyi biztonsági mentés'),
+                      style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  Text(l.t(
+                      ref.watch(productionModeProvider)
+                          ? 'Your data is encrypted on this device and changes sync with your household when connected. Clipboard copies contain readable financial data: paste only into a private file. Restoring merges matching IDs and queues the restored records for cloud sync.'
+                          : 'This demo keeps data in memory. Copy your visible data before closing the app, then paste it into a private file. The clipboard is temporary and may be accessible to other apps. Restore merges records by ID; matching records are replaced. It does not upload or sync them.',
+                      ref.watch(productionModeProvider)
+                          ? 'Az adatok ezen az eszközön titkosítva vannak, és kapcsolódáskor szinkronizálódnak a háztartással. A vágólap olvasható pénzügyi adatokat tartalmaz: csak privát fájlba illeszd. A visszaállítás azonosító szerint egyesít és felhőszinkronizálásra sorba állítja a tételeket.'
+                          : 'A demó a memóriában tárolja az adatokat. Bezárás előtt másold ki a látható adatokat, majd illeszd be egy privát fájlba. A vágólap ideiglenes és más alkalmazások is elérhetik. A visszaállítás azonosító szerint egyesít, az egyező tételeket felülírja. Nem tölt fel és nem szinkronizál.')),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                          onPressed: _busy
+                              ? null
+                              : () => _copy(
+                                  const JsonEncoder.withIndent('  ')
+                                      .convert(
+                                          db.exportVisibleJson(meId: me)),
+                                  l.t('JSON copied. Paste it into a private file to keep it.',
+                                      'JSON másolva. A megőrzéshez illeszd be privát fájlba.')),
+                          icon: const Icon(Icons.copy),
+                          label: Text(l.t('Copy JSON backup',
+                              'JSON mentés másolása')))),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                          onPressed: _busy ? null : () => _restore(db, me),
+                          icon: const Icon(Icons.restore),
+                          label: Text(l.t('Restore JSON backup',
+                              'JSON mentés visszaállítása')))),
+                ])),
       ]),
     );
   }

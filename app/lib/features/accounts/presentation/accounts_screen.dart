@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/auth/backend_session.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/db/tables/tables.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
@@ -565,204 +566,385 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     }
 
     final duo = context.duo;
+    final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final isProd = ref.watch(productionModeProvider);
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
 
-    Widget accountCard(Account account) => DuoSection(
-        onTap: () => context.push('/accounts/${account.id}'),
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Icon(
-                account.isCommon
-                    ? Icons.account_balance_outlined
-                    : Icons.account_balance_wallet_outlined,
-                color: duo.icon),
-            const SizedBox(width: 12),
-            Expanded(
-                child: Text(account.name,
-                    style: textTheme.titleMedium,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis)),
-            const Icon(Icons.chevron_right)
-          ]),
-          const SizedBox(height: 6),
-          Text(
-              '${accountTypeLabel(account.type, l10n)} · ${account.currency.code}'),
-          const SizedBox(height: 12),
-          Text(
-              Money(
+    IconData iconFor(Account a) => switch (a.type) {
+          AccountType.savings || AccountType.deposit => Icons.savings_outlined,
+          AccountType.investment => Icons.trending_up_rounded,
+          AccountType.cash => Icons.payments_outlined,
+          AccountType.bank => a.isCommon
+              ? Icons.account_balance_outlined
+              : Icons.credit_card_outlined,
+        };
+
+    Color colorFor(Account a) => a.isCommon
+        ? scheme.primary
+        : a.type == AccountType.savings || a.type == AccountType.deposit
+            ? duo.positive
+            : a.type == AccountType.investment
+                ? duo.warning
+                : duo.icon;
+
+    Widget accountRow(Account account) => Column(
+          children: [
+            DuoMoneyRow(
+              leading: MerchantAvatar(
+                icon: iconFor(account),
+                customColor: colorFor(account),
+                size: 40,
+              ),
+              title: account.name,
+              subtitle: Text(
+                  '${accountTypeLabel(account.type, l10n)} · ${account.currency.code}'),
+              amount: Money(
                       db.computeAccountBalanceMinor(account.id,
                           currentUserId: meId),
                       account.currency)
                   .format(locale: locale, hideAmounts: hideAmounts),
-              style: textTheme.headlineMedium),
-          if (account.type == AccountType.investment)
-            Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
+              trailing: Icon(Icons.chevron_right_rounded,
+                  size: 18, color: duo.muted),
+              onTap: () => context.push('/accounts/${account.id}'),
+            ),
+            if (account.type == AccountType.investment)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(60, 0, 16, 10),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
                     onPressed: () => AccountsScreen.showValuationDialog(
                         context, db, account),
-                    icon: const Icon(Icons.candlestick_chart_outlined),
+                    icon: const Icon(Icons.candlestick_chart_outlined, size: 18),
                     label: Text(l10n.t(
-                        'Update valuation', 'Értékbecslés frissítése')))),
-        ]));
-    Widget emptyGroup(bool common) => DuoSection(
+                        'Update valuation', 'Értékbecslés frissítése')),
+                  ),
+                ),
+              ),
+          ],
+        );
+
+    Widget emptyGroup(bool common) => DuoCard(
+          padding: const EdgeInsets.all(20),
+          margin: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                common
+                    ? l10n.t('No common accounts yet.', 'Még nincs közös számla.')
+                    : l10n.t(
+                        'No personal accounts yet.', 'Még nincs saját számla.'),
+                style: textTheme.bodyMedium?.copyWith(color: duo.muted),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => AccountsScreen.showAccountDialog(
+                    context, db, meId,
+                    initialOwnership: common
+                        ? AccountOwnership.common
+                        : AccountOwnership.personal),
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(common
+                    ? l10n.t('Add common account', 'Közös számla létrehozása')
+                    : l10n.t(
+                        'Add personal account', 'Saját számla létrehozása')),
+              ),
+            ],
+          ),
+        );
+
+    Widget metricCell(String label, String value, {Color? valueColor}) =>
+        DuoWell(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label,
+                  style: textTheme.labelSmall?.copyWith(color: duo.muted),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                style: textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: valueColor ?? scheme.onSurface,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        );
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+            onPressed: () => AppShell.openDrawer(context),
+            icon: const Icon(Icons.menu),
+            tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip),
+        title: Text(l10n.accounts),
+        actions: [
+          IconButton(
+              onPressed: () => TransferSheet.show(context),
+              tooltip: l10n.transfer,
+              icon: const Icon(Icons.swap_horiz)),
+          IconButton(
+              onPressed: () =>
+                  AccountsScreen.showAccountDialog(context, db, meId),
+              tooltip: l10n.t('Add account', 'Új számla'),
+              icon: const Icon(Icons.add)),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        children: [
+          // 1. Common Accounts
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+            child: Text(l10n.commonAccount,
+                style: textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700)),
+          ),
+          if (commonAccounts.isEmpty)
+            emptyGroup(true)
+          else
+            DuoCard(
+              padding: EdgeInsets.zero,
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < commonAccounts.length; i++) ...[
+                    if (i > 0) const Divider(indent: 68),
+                    accountRow(commonAccounts[i]),
+                  ],
+                ],
+              ),
+            ),
+
+          const SizedBox(height: 20),
+
+          // 2. Personal Accounts
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.personalAccount,
+                    style: textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(
+                  isProd
+                      ? l10n.t('Private to your account.',
+                          'Csak a saját fiókodban látható.')
+                      : l10n.t(
+                          'Visible to your selected local profile.',
+                          'A kiválasztott helyi profil számára látható.'),
+                  style: textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          if (myPersonalAccounts.isEmpty)
+            emptyGroup(false)
+          else
+            DuoCard(
+              padding: EdgeInsets.zero,
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < myPersonalAccounts.length; i++) ...[
+                    if (i > 0) const Divider(indent: 68),
+                    accountRow(myPersonalAccounts[i]),
+                  ],
+                ],
+              ),
+            ),
+
+          // 3. Common Account Monthly Summary
+          if (commonAccounts.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            DuoCard(
+              padding: const EdgeInsets.all(16),
+              margin: EdgeInsets.zero,
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-              Text(common
-                  ? l10n.t('No common accounts yet.', 'Még nincs közös számla.')
-                  : l10n.t(
-                      'No personal accounts yet.', 'Még nincs saját számla.')),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                  onPressed: () => AccountsScreen.showAccountDialog(
-                      context, db, meId,
-                      initialOwnership: common
-                          ? AccountOwnership.common
-                          : AccountOwnership.personal),
-                  child: Text(common
-                      ? l10n.t('Add common account', 'Közös számla létrehozása')
-                      : l10n.t(
-                          'Add personal account', 'Saját számla létrehozása')))
-            ]));
-    return Scaffold(
-        appBar: AppBar(
-            leading: IconButton(
-                onPressed: () => AppShell.openDrawer(context),
-                icon: const Icon(Icons.menu),
-                tooltip:
-                    MaterialLocalizations.of(context).openAppDrawerTooltip),
-            title: Text(l10n.accounts),
-            actions: [
-              IconButton(
-                  onPressed: () => TransferSheet.show(context),
-                  tooltip: l10n.transfer,
-                  icon: const Icon(Icons.swap_horiz))
-            ]),
-        body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
-            children: [
-              Text(l10n.commonAccount, style: textTheme.titleMedium),
-              if (commonAccounts.isEmpty) emptyGroup(true),
-              ...commonAccounts.map(accountCard),
-              if (commonAccounts.isNotEmpty)
-                DuoCard(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                  Row(children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                              l10n.t('Common account · this month',
-                                  'Közös számla · aktuális hónap'),
-                              style: textTheme.titleMedium),
-                          const SizedBox(height: 8),
-                          Text(l10n.t(
-                              'Flows use recorded HUF values. Opening and closing balances are grouped by account currency.',
-                              'A forgalom rögzített HUF értékeket használ. A nyitó és záró egyenlegek számlapénznemenként szerepelnek.')),
-                          const SizedBox(height: 8),
-                          Align(
-                              alignment: Alignment.centerLeft,
-                              child: FilledButton.tonalIcon(
-                                  onPressed: myPersonalAccounts.isEmpty
-                                      ? null
-                                      : () => TransferSheet.show(context,
-                                          initialFromAccountId:
-                                              myPersonalAccounts.first.id,
-                                          initialToAccountId:
-                                              commonAccounts.first.id),
-                                  icon: const Icon(Icons.add),
-                                  label: Text(l10n.t('Record contribution',
-                                      'Befizetés rögzítése')))),
-                          if (myPersonalAccounts.isEmpty)
-                            Text(l10n.t(
-                                'Add a personal account to record a contribution.',
-                                'Befizetés rögzítéséhez hozz létre saját számlát.')),
-                          for (final profile in db.profiles)
-                            Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Row(children: [
-                                        Expanded(
-                                            child: Text(profile.displayName,
-                                                style: textTheme.titleSmall)),
-                                        if (profile.id == meId)
-                                          IconButton(
-                                              onPressed: () =>
-                                                  _showEditPledgeDialog(
-                                                      context, db, profile),
-                                              tooltip: l10n.t(
-                                                  'Edit monthly pledge',
-                                                  'Havi vállalás szerkesztése'),
-                                              icon: const Icon(
-                                                  Icons.edit_outlined))
-                                      ]),
-                                      Text(
-                                          '${l10n.t('Recorded', 'Rögzített')}: ${Money(contributionsByUser[profile.id] ?? 0).format(locale: locale, hideAmounts: hideAmounts)}'),
-                                      Text(
-                                          '${l10n.t('Monthly pledge', 'Havi vállalás')}: ${Money(profile.monthlyCommonContributionMinor ?? 0).format(locale: locale, hideAmounts: hideAmounts)}'),
-                                      if ((profile.monthlyCommonContributionMinor ??
-                                              0) >
-                                          0) ...[
-                                        const SizedBox(height: 8),
-                                        DuoProgressBar(
-                                            progress: ((contributionsByUser[
-                                                            profile.id] ??
-                                                        0) /
-                                                    profile
-                                                        .monthlyCommonContributionMinor!)
-                                                .clamp(0, 1),
-                                            color: duo.positive),
-                                        Text((contributionsByUser[profile.id] ??
-                                                    0) >=
-                                                profile
-                                                    .monthlyCommonContributionMinor!
-                                            ? l10n.t('Pledge reached',
-                                                'Vállalás teljesítve')
-                                            : l10n.t('Pledge in progress',
-                                                'Vállalás folyamatban'))
-                                      ],
-                                    ])),
-                          const Divider(),
-                          Text(l10n.t('Common expenses', 'Közös kiadások')),
+                            l10n.t('Common account · this month',
+                                'Közös számla · aktuális hónap'),
+                            style: textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 2),
                           Text(
-                              Money(commonExpensesMinor).format(
-                                  locale: locale, hideAmounts: hideAmounts),
-                              style: textTheme.titleLarge),
-                          const SizedBox(height: 12),
-                          Text(l10n.t('Common income', 'Közös bevételek')),
-                          Text(
-                              Money(commonIncomeMinor).format(
-                                  locale: locale, hideAmounts: hideAmounts),
-                              style: textTheme.titleLarge),
-                          const SizedBox(height: 12),
-                          Text(l10n.t('Month opening balance',
-                              'Hónap nyitó egyenlege')),
-                          Text(periodBalance(false),
-                              style: textTheme.titleLarge),
-                          const SizedBox(height: 12),
-                          Text(l10n.t(
-                              'Month closing balance (recorded entries)',
-                              'Hónap záró egyenlege (rögzített tételek)')),
-                          Text(periodBalance(true),
-                              style: textTheme.titleLarge),
-                        ])),
-              const SizedBox(height: 20),
-              Text(l10n.personalAccount, style: textTheme.titleMedium),
-              Text(l10n.t(
-                  'Visible to your selected local profile. Local demo privacy is not server authorization.',
-                  'A kiválasztott helyi profil számára látható. A helyi demó adatvédelem nem szerveroldali jogosultságkezelés.')),
-              if (myPersonalAccounts.isEmpty) emptyGroup(false),
-              ...myPersonalAccounts.map(accountCard),
-            ]),
-        floatingActionButton: FloatingActionButton.extended(
-            onPressed: () =>
-                AccountsScreen.showAccountDialog(context, db, meId),
-            icon: const Icon(Icons.add),
-            label: Text(l10n.t('Add account', 'Új számla'))));
+                            l10n.t(
+                                'Monthly pledges and common account cash flow.',
+                                'Havi vállalások és közös számla forgalom.'),
+                            style: textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: myPersonalAccounts.isEmpty
+                        ? null
+                        : () => TransferSheet.show(context,
+                            initialFromAccountId: myPersonalAccounts.first.id,
+                            initialToAccountId: commonAccounts.first.id),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(l10n.t(
+                        'Record contribution', 'Befizetés rögzítése')),
+                  ),
+                  if (myPersonalAccounts.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        l10n.t(
+                            'Add a personal account to record a contribution.',
+                            'Befizetés rögzítéséhez hozz létre saját számlát.'),
+                        style: textTheme.bodySmall,
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  for (final profile in db.profiles)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Builder(builder: (context) {
+                        final recorded = contributionsByUser[profile.id] ?? 0;
+                        final pledge =
+                            profile.monthlyCommonContributionMinor ?? 0;
+                        final reached = pledge > 0 && recorded >= pledge;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(children: [
+                              UserAvatar(
+                                avatarType: profile.avatarType,
+                                avatarUrl: profile.avatarUrl,
+                                name: profile.displayName,
+                                size: 30,
+                                color: parseHexColor(
+                                    profile.color, scheme.primary),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(profile.displayName,
+                                    style: textTheme.titleSmall),
+                              ),
+                              if (pledge > 0)
+                                DuoBadge(
+                                  reached
+                                      ? l10n.t('Pledge reached',
+                                          'Vállalás teljesítve')
+                                      : l10n.t('In progress', 'Folyamatban'),
+                                  color: reached ? duo.positive : duo.info,
+                                ),
+                              if (profile.id == meId)
+                                IconButton(
+                                    onPressed: () => _showEditPledgeDialog(
+                                        context, db, profile),
+                                    tooltip: l10n.t('Edit monthly pledge',
+                                        'Havi vállalás szerkesztése'),
+                                    icon: Icon(Icons.edit_outlined,
+                                        size: 19, color: duo.muted)),
+                            ]),
+                            const SizedBox(height: 6),
+                            Text(
+                              '${Money(recorded).format(locale: locale, hideAmounts: hideAmounts)} / ${Money(pledge).format(locale: locale, hideAmounts: hideAmounts)}',
+                              style: textTheme.bodySmall
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                            if (pledge > 0) ...[
+                              const SizedBox(height: 6),
+                              DuoProgressBar(
+                                  progress: (recorded / pledge).clamp(0, 1),
+                                  color: reached ? duo.positive : scheme.primary),
+                            ],
+                          ],
+                        );
+                      }),
+                    ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Divider(),
+                  ),
+                  if (largeText)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        metricCell(
+                            l10n.t('Common expenses', 'Közös kiadások'),
+                            Money(commonExpensesMinor).format(
+                                locale: locale, hideAmounts: hideAmounts),
+                            valueColor: duo.negative),
+                        const SizedBox(height: 8),
+                        metricCell(
+                            l10n.t('Common income', 'Közös bevételek'),
+                            Money(commonIncomeMinor).format(
+                                locale: locale, hideAmounts: hideAmounts),
+                            valueColor: duo.positive),
+                        const SizedBox(height: 8),
+                        metricCell(
+                            l10n.t(
+                                'Month opening balance', 'Hónap nyitó egyenlege'),
+                            periodBalance(false)),
+                        const SizedBox(height: 8),
+                        metricCell(
+                            l10n.t('Month closing balance',
+                                'Hónap záró egyenlege'),
+                            periodBalance(true)),
+                      ],
+                    )
+                  else ...[
+                    Row(children: [
+                      Expanded(
+                        child: metricCell(
+                            l10n.t('Common expenses', 'Közös kiadások'),
+                            Money(commonExpensesMinor).format(
+                                locale: locale, hideAmounts: hideAmounts),
+                            valueColor: duo.negative),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: metricCell(
+                            l10n.t('Common income', 'Közös bevételek'),
+                            Money(commonIncomeMinor).format(
+                                locale: locale, hideAmounts: hideAmounts),
+                            valueColor: duo.positive),
+                      ),
+                    ]),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(
+                        child: metricCell(
+                            l10n.t('Opening balance', 'Nyitó egyenleg'),
+                            periodBalance(false)),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: metricCell(
+                            l10n.t('Closing balance', 'Záró egyenleg'),
+                            periodBalance(true)),
+                      ),
+                    ]),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

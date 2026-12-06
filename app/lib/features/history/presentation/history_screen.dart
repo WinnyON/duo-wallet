@@ -65,6 +65,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     .contains(query)))
         .toList();
     final total = rows.fold<int>(0, (s, t) => s + amountFor(t, _view, me));
+    final duo = context.duo;
+    final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
           leading: IconButton(
@@ -73,140 +75,188 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               onPressed: () => AppShell.goBackOrHome(context)),
           title: Text(l.history)),
       body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-          children: [
-            Text(
-                l.t('Monthly expense report · HUF',
-                    'Havi kiadáskimutatás · HUF'),
-                style: Theme.of(context).textTheme.bodySmall),
-            Row(children: [
-              IconButton(
-                  tooltip: l.t('Previous month', 'Előző hónap'),
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: () => setState(
-                      () => _month = DateTime(_month.year, _month.month - 1))),
-              Expanded(
-                  child: TextButton(
-                      onPressed: _pickMonth,
-                      child: Text(DateFormat.yMMMM(locale).format(_month),
-                          textAlign: TextAlign.center))),
-              IconButton(
-                  tooltip: l.t('Next month', 'Következő hónap'),
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: () => setState(
-                      () => _month = DateTime(_month.year, _month.month + 1))),
-            ]),
-            Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                    onPressed: () => setState(() => _month =
-                        DateTime(DateTime.now().year, DateTime.now().month)),
-                    icon: const Icon(Icons.today),
-                    label: Text(l.t('This month', 'Ez a hónap')))),
-            Wrap(spacing: 8, runSpacing: 4, children: [
-              for (final view in ExpenseView.values)
-                ChoiceChip(
-                    label: Text(switch (view) {
-                      ExpenseView.together => l.viewTogether,
-                      ExpenseView.individual => l.viewIndividual,
-                      ExpenseView.myTotal => l.viewMyTotal
-                    }),
-                    selected: _view == view,
-                    onSelected: (_) => setState(() => _view = view))
-            ]),
-            const SizedBox(height: 12),
-            TextField(
-                controller: _search,
-                decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search),
-                    labelText: l.t('Merchant, note or tag',
-                        'Kereskedő, megjegyzés vagy címke'),
-                    suffixIcon: query.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: l.t('Clear search', 'Keresés törlése'),
-                            onPressed: () => setState(_search.clear),
-                            icon: const Icon(Icons.close))),
-                onChanged: (_) => setState(() {})),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-                key: ValueKey(_category),
-                initialValue: _category,
-                isExpanded: true,
-                decoration:
-                    InputDecoration(labelText: l.t('Category', 'Kategória')),
-                items: [
-                  DropdownMenuItem(
-                      value: null,
-                      child: Text(l.t('All categories', 'Minden kategória'))),
-                  for (final c in db.categories)
-                    DropdownMenuItem(
-                        value: c.id,
-                        child: Text(c.localizedName(locale),
-                            overflow: TextOverflow.ellipsis))
-                ],
-                onChanged: (v) => setState(() => _category = v)),
-            const SizedBox(height: 12),
-            DuoSection(
-                child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(l.t('Filtered total · ${rows.length} entries',
-                              'Szűrt összesen · ${rows.length} tétel')),
-                          Text(
-                              Money(total)
-                                  .format(locale: locale, hideAmounts: hidden),
-                              style: Theme.of(context).textTheme.titleLarge),
-                        ]))),
-            if (rows.isEmpty)
-              Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(children: [
-                    Text(l.t('No expenses match this month and these filters.',
-                        'Nincs a hónapnak és a szűrőknek megfelelő kiadás.')),
-                    TextButton(
-                        onPressed: _reset,
-                        child: Text(l.t('Clear filters', 'Szűrők törlése'))),
-                  ])),
-            for (final t in rows)
-              DuoSection(
-                  child: InkWell(
-                      onTap: () => showTransactionDetails(context, t),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                  t.merchant ??
-                                      db
-                                          .findCategory(t.categoryId ?? '')
-                                          ?.localizedName(locale) ??
-                                      l.expense,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium),
-                              const SizedBox(height: 4),
-                              Text(
-                                  DateFormat.yMMMd(locale).format(t.occurredOn),
-                                  style: Theme.of(context).textTheme.bodySmall),
-                              if (t.note?.isNotEmpty ?? false)
-                                Text(t.note!,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis),
-                              const SizedBox(height: 8),
-                              Text(
-                                  Money(amountFor(t, _view, me)).format(
-                                      locale: locale, hideAmounts: hidden),
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium),
-                            ]),
-                      ))),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        children: [
+          DuoCard(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [
+                  IconButton(
+                      tooltip: l.t('Previous month', 'Előző hónap'),
+                      icon: const Icon(Icons.chevron_left),
+                      onPressed: () => setState(() =>
+                          _month = DateTime(_month.year, _month.month - 1))),
+                  Expanded(
+                      child: TextButton(
+                          onPressed: _pickMonth,
+                          child: Text(
+                            DateFormat.yMMMM(locale).format(_month),
+                            textAlign: TextAlign.center,
+                            style: text.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ))),
+                  IconButton(
+                      tooltip: l.t('Next month', 'Következő hónap'),
+                      icon: const Icon(Icons.chevron_right),
+                      onPressed: () => setState(() =>
+                          _month = DateTime(_month.year, _month.month + 1))),
+                ]),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                            l.t('Monthly expense report · HUF',
+                                'Havi kiadáskimutatás · HUF'),
+                            style: text.bodySmall),
+                        TextButton.icon(
+                            onPressed: () => setState(() => _month = DateTime(
+                                DateTime.now().year, DateTime.now().month)),
+                            icon: const Icon(Icons.today, size: 17),
+                            label: Text(l.t('This month', 'Ez a hónap'))),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final view in ExpenseView.values)
+              ChoiceChip(
+                  label: Text(switch (view) {
+                    ExpenseView.together => l.viewTogether,
+                    ExpenseView.individual => l.viewIndividual,
+                    ExpenseView.myTotal => l.viewMyTotal
+                  }),
+                  selected: _view == view,
+                  onSelected: (_) => setState(() => _view = view))
           ]),
+          const SizedBox(height: 12),
+          TextField(
+              controller: _search,
+              decoration: InputDecoration(
+                  filled: true,
+                  fillColor: Colors.white,
+                  prefixIcon: Icon(Icons.search_rounded, color: duo.muted),
+                  hintText: l.t('Merchant, note or tag',
+                      'Kereskedő, megjegyzés vagy címke'),
+                  suffixIcon: query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: l.t('Clear search', 'Keresés törlése'),
+                          onPressed: () => setState(_search.clear),
+                          icon: const Icon(Icons.close))),
+              onChanged: (_) => setState(() {})),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+              key: ValueKey(_category),
+              initialValue: _category,
+              isExpanded: true,
+              decoration: InputDecoration(
+                  filled: true,
+                  fillColor: Colors.white,
+                  labelText: l.t('Category', 'Kategória')),
+              items: [
+                DropdownMenuItem(
+                    value: null,
+                    child: Text(l.t('All categories', 'Minden kategória'))),
+                for (final c in db.categories)
+                  DropdownMenuItem(
+                      value: c.id,
+                      child: Text(c.localizedName(locale),
+                          overflow: TextOverflow.ellipsis))
+              ],
+              onChanged: (v) => setState(() => _category = v)),
+          const SizedBox(height: 14),
+          DuoCard(
+            padding: const EdgeInsets.all(16),
+            margin: const EdgeInsets.only(bottom: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l.t('Filtered total · ${rows.length} entries',
+                      'Szűrt összesen · ${rows.length} tétel'),
+                  style: text.labelMedium?.copyWith(color: duo.muted),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  Money(total).format(locale: locale, hideAmounts: hidden),
+                  style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+          if (rows.isEmpty)
+            DuoCard(
+              padding: const EdgeInsets.all(24),
+              margin: EdgeInsets.zero,
+              child: Column(children: [
+                Text(
+                  l.t('No expenses match this month and these filters.',
+                      'Nincs a hónapnak és a szűrőknek megfelelő kiadás.'),
+                  textAlign: TextAlign.center,
+                  style: text.bodyMedium?.copyWith(color: duo.muted),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                    onPressed: _reset,
+                    child: Text(l.t('Clear filters', 'Szűrők törlése'))),
+              ]),
+            )
+          else
+            DuoCard(
+              padding: EdgeInsets.zero,
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < rows.length; i++) ...[
+                    if (i > 0) const Divider(indent: 68),
+                    Builder(builder: (context) {
+                      final t = rows[i];
+                      final cat = t.categoryId == null
+                          ? null
+                          : db.findCategory(t.categoryId!);
+                      final title = t.merchant?.isNotEmpty == true
+                          ? t.merchant!
+                          : cat?.localizedName(locale) ?? l.expense;
+                      final dateStr =
+                          DateFormat.yMMMd(locale).format(t.occurredOn);
+                      return DuoMoneyRow(
+                        leading: MerchantAvatar(
+                          icon: categoryIconFor(cat?.icon, fallbackKind: t.kind),
+                          customColor: parseHexColor(cat?.color, duo.icon),
+                          size: 40,
+                        ),
+                        title: title,
+                        subtitle: Text(
+                          t.note?.isNotEmpty == true
+                              ? '$dateStr · ${t.note!}'
+                              : dateStr,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        amount: Money(amountFor(t, _view, me))
+                            .format(locale: locale, hideAmounts: hidden),
+                        onTap: () => showTransactionDetails(context, t),
+                      );
+                    }),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

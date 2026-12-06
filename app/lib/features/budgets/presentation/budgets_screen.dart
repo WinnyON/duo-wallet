@@ -216,6 +216,10 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         return 0;
       });
 
+    final duo = context.duo;
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -232,20 +236,25 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
           SegmentedButton<Scope>(
+            showSelectedIcon: false,
             segments: [
               ButtonSegment(
                 value: Scope.together,
                 label: Text(
                   l10n.t('Together Budgets', 'Közös keretek'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               ButtonSegment(
                 value: Scope.individual,
                 label: Text(
                   l10n.t('My Budgets (My Total)', 'Saját keretek'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -253,39 +262,46 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
             onSelectionChanged: (s) => setState(() => _selectedScope = s.first),
           ),
           const SizedBox(height: 8),
-          Text(
-            _selectedScope == Scope.together
-                ? l10n.t(
-                    'Shared with your partner • Tracks Together expenses',
-                    'Megosztva a partnereddel • A Közös kiadásokat követi',
-                  )
-                : l10n.t(
-                    'Private to you • Tracks My Total (individual + your share of Together)',
-                    'Csak neked látható • A Saját összesen költést követi',
-                  ),
-            style: Theme.of(context).textTheme.bodySmall,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              _selectedScope == Scope.together
+                  ? l10n.t(
+                      'Shared with your partner • Tracks Together expenses',
+                      'Megosztva a partnereddel • A Közös kiadásokat követi',
+                    )
+                  : l10n.t(
+                      'Private to you • Tracks My Total (individual + your share of Together)',
+                      'Csak neked látható • A Saját összesen költést követi',
+                    ),
+              style: text.bodySmall,
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           if (budgets.isEmpty)
-            DuoSection(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    Text(
-                      l10n.t(
-                        'No budgets configured for this view yet.',
-                        'Ehhez a nézethez még nincs beállítva költségkeret.',
-                      ),
+            DuoCard(
+              padding: const EdgeInsets.all(24),
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  DuoIconBox(Icons.pie_chart_outline_rounded,
+                      color: duo.muted, size: 44),
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.t(
+                      'No budgets configured for this view yet.',
+                      'Ehhez a nézethez még nincs beállítva költségkeret.',
                     ),
-                    const SizedBox(height: 12),
-                    FilledButton.tonalIcon(
-                      onPressed: () => _showBudgetDialog(context, db, meId),
-                      icon: const Icon(Icons.add),
-                      label: Text(l10n.t('Create Budget', 'Keret létrehozása')),
-                    ),
-                  ],
-                ),
+                    textAlign: TextAlign.center,
+                    style: text.bodyMedium?.copyWith(color: duo.muted),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: () => _showBudgetDialog(context, db, meId),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(l10n.t('Create Budget', 'Keret létrehozása')),
+                  ),
+                ],
               ),
             ),
           for (final b in budgets)
@@ -297,6 +313,9 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
                 final title = cat != null
                     ? cat.localizedName(localeStr)
                     : l10n.t('Total Monthly Budget', 'Teljes havi keret');
+                final iconColor = cat != null
+                    ? parseHexColor(cat.color, scheme.primary)
+                    : scheme.primary;
 
                 final summary = budgetSummary(
                     budget: b,
@@ -310,87 +329,110 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
                     : 0.0;
                 final color = _thresholdColor(context, ratio);
                 final pctText = '${(ratio * 100).round()}%';
+                final isOver = spentMinor > effectiveLimitMinor;
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Pressable(
                     onTap: () =>
                         _showBudgetDialog(context, db, meId, existing: b),
-                    child: DuoSection(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                Text(
-                                  title,
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium,
-                                ),
-                                DuoBadge(
-                                  '$pctText • ${_thresholdLabel(l10n, ratio)}',
-                                  color: color,
-                                ),
-                              ],
+                    child: DuoCard(
+                      padding: const EdgeInsets.all(16),
+                      margin: EdgeInsets.zero,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(children: [
+                            MerchantAvatar(
+                              icon: cat != null
+                                  ? categoryIconFor(cat.icon)
+                                  : Icons.pie_chart_outline_rounded,
+                              customColor: iconColor,
+                              size: 38,
                             ),
-                            const SizedBox(height: 10),
-                            DuoProgressBar(
-                              value: ratio.clamp(0.0, 1.0),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                title,
+                                style: text.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            DuoBadge(
+                              '$pctText • ${_thresholdLabel(l10n, ratio)}',
                               color: color,
                             ),
-                            const SizedBox(height: 10),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${Money(spentMinor, CurrencyCode.huf).format(locale: localeStr, hideAmounts: hideAmounts)} / '
-                                  '${Money(effectiveLimitMinor, CurrencyCode.huf).format(locale: localeStr, hideAmounts: hideAmounts)}',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodyMedium
-                                      ?.copyWith(
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
+                          ]),
+                          const SizedBox(height: 14),
+                          DuoProgressBar(
+                            value: ratio.clamp(0.0, 1.0),
+                            color: color,
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            runSpacing: 4,
+                            spacing: 12,
+                            children: [
+                              Text.rich(TextSpan(children: [
+                                TextSpan(
+                                  text: Money(spentMinor, CurrencyCode.huf)
+                                      .format(
+                                          locale: localeStr,
+                                          hideAmounts: hideAmounts),
+                                  style: text.titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
                                 ),
-                                Text(
-                                    '${spentMinor > effectiveLimitMinor ? l10n.t("Over budget", "Túllépés") : l10n.t("Remaining", "Maradvány")}: ${Money((effectiveLimitMinor - spentMinor).abs(), CurrencyCode.huf).format(locale: localeStr, hideAmounts: hideAmounts)}'),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      l10n.t('Rollover', 'Átvitel'),
-                                      style:
-                                          Theme.of(context).textTheme.bodySmall,
-                                    ),
-                                    Switch(
-                                      value: b.rollover,
-                                      onChanged: (v) {
-                                        db.upsertBudget(
-                                          Budget(
-                                            id: b.id,
-                                            householdId: b.householdId,
-                                            scope: b.scope,
-                                            ownerId: b.ownerId,
-                                            categoryId: b.categoryId,
-                                            amountMinor: b.amountMinor,
-                                            rollover: v,
-                                            updatedAt: DateTime.now(),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ],
+                                TextSpan(
+                                  text:
+                                      ' / ${Money(effectiveLimitMinor, CurrencyCode.huf).format(locale: localeStr, hideAmounts: hideAmounts)}',
+                                  style: text.bodySmall,
                                 ),
-                              ],
-                            ),
-                          ],
-                        ),
+                              ])),
+                              Text(
+                                '${isOver ? l10n.t("Over budget", "Túllépés") : l10n.t("Remaining", "Maradvány")}: ${Money((effectiveLimitMinor - spentMinor).abs(), CurrencyCode.huf).format(locale: localeStr, hideAmounts: hideAmounts)}',
+                                style: text.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: isOver ? duo.negative : duo.positive,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.only(top: 12, bottom: 4),
+                            child: Divider(),
+                          ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                l10n.t('Rollover', 'Átvitel'),
+                                style: text.bodySmall
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                              Switch(
+                                value: b.rollover,
+                                onChanged: (v) {
+                                  db.upsertBudget(
+                                    Budget(
+                                      id: b.id,
+                                      householdId: b.householdId,
+                                      scope: b.scope,
+                                      ownerId: b.ownerId,
+                                      categoryId: b.categoryId,
+                                      amountMinor: b.amountMinor,
+                                      rollover: v,
+                                      updatedAt: DateTime.now(),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ),

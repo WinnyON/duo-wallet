@@ -451,102 +451,194 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
             (r.visibility == VisibilityLevel.shared || r.createdBy == me))
         .toList()
       ..sort((a, b) => a.nextDueOn.compareTo(b.nextDueOn));
+    final duo = context.duo;
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-        appBar: AppBar(
-            leading: IconButton(
-                icon: const Icon(Icons.menu),
-                onPressed: () => AppShell.openDrawer(context),
-                tooltip: l.t('Menu', 'Menü')),
-            title: Text(l.recurring),
-            actions: [
-              IconButton(
-                  icon: const Icon(Icons.add),
-                  tooltip: l.t('Add rule', 'Szabály hozzáadása'),
-                  onPressed: () => _showAddRuleDialog(context, db, me))
-            ]),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
-          Text(l.t(
-              'Records due bills locally when requested. Future and paused rules stay unchanged.',
-              'Kérésre helyben rögzíti az esedékes számlákat. A jövőbeli és szünetelő szabályok nem változnak.')),
-          const SizedBox(height: 12),
-          FilledButton.tonalIcon(
-              icon: const Icon(Icons.play_arrow),
-              label:
-                  Text(l.t('Record due bills', 'Esedékes számlák rögzítése')),
-              onPressed: rules.isEmpty
-                  ? null
-                  : () {
-                      var count = 0;
-                      for (final r in rules) {
-                        count += _recordDue(db, fx, r, me, partner);
-                      }
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text(l.t('$count bills recorded.',
-                              '$count számla rögzítve.'))));
-                    }),
-          if (rules.isEmpty)
-            DuoSection(
-                child: TextButton(
-                    onPressed: () => _showAddRuleDialog(context, db, me),
-                    child: Text(l.t('Add your first recurring bill',
-                        'Első ismétlődő számla hozzáadása')))),
-          for (final rule in rules)
-            DuoSection(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(rule.title,
-                      style: Theme.of(context).textTheme.titleLarge),
-                  Text(Money(rule.amountMinor, rule.currency).format(
-                      locale: l.locale.languageCode, hideAmounts: hidden)),
-                  Text(
-                      '${_frequency(l, rule.frequency)} • ${DateFormat.yMMMd(l.locale.languageCode).format(rule.nextDueOn)} • ${rule.autoCreate ? l.t("Active", "Aktív") : l.t("Paused", "Szünetel")}'),
-                  Wrap(spacing: 8, children: [
-                    OutlinedButton(
-                        onPressed: () =>
-                            _showAddRuleDialog(context, db, me, existing: rule),
-                        child: Text(l.t('Edit', 'Szerkesztés'))),
-                    TextButton(
-                        onPressed: () =>
-                            db.upsertRecurringRule(RecurringRule.fromJson({
-                              ...rule.toJson(),
-                              'auto_create': !rule.autoCreate,
-                              'updated_at': DateTime.now().toIso8601String()
-                            })),
-                        child: Text(rule.autoCreate
-                            ? l.t('Pause', 'Szüneteltetés')
-                            : l.t('Resume', 'Folytatás'))),
-                    TextButton(
-                        onPressed: () async {
-                          final confirmed = await showDialog<bool>(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                      title: Text(l.t('Remove rule?',
-                                          'Szabály eltávolítása?')),
-                                      content: Text(rule.title),
-                                      actions: [
-                                        TextButton(
-                                            onPressed: () =>
-                                                Navigator.pop(ctx, false),
-                                            child:
-                                                Text(l.t('Cancel', 'Mégse'))),
-                                        FilledButton(
-                                            onPressed: () =>
-                                                Navigator.pop(ctx, true),
-                                            child: Text(
-                                                l.t('Remove', 'Eltávolítás')))
-                                      ]));
-                          if (confirmed == true) {
-                            db.upsertRecurringRule(RecurringRule.fromJson({
-                              ...rule.toJson(),
-                              'deleted_at': DateTime.now().toIso8601String(),
-                              'updated_at': DateTime.now().toIso8601String()
-                            }));
+      appBar: AppBar(
+          leading: IconButton(
+              icon: const Icon(Icons.menu),
+              onPressed: () => AppShell.openDrawer(context),
+              tooltip: l.t('Menu', 'Menü')),
+          title: Text(l.recurring),
+          actions: [
+            IconButton(
+                icon: const Icon(Icons.add),
+                tooltip: l.t('Add rule', 'Szabály hozzáadása'),
+                onPressed: () => _showAddRuleDialog(context, db, me))
+          ]),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        children: [
+          DuoCard(
+            padding: const EdgeInsets.all(16),
+            margin: const EdgeInsets.only(bottom: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l.t(
+                      'Records due bills locally when requested. Future and paused rules stay unchanged.',
+                      'Kérésre helyben rögzíti az esedékes számlákat. A jövőbeli és szünetelő szabályok nem változnak.'),
+                  style: text.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                  label: Text(
+                      l.t('Record due bills', 'Esedékes számlák rögzítése')),
+                  onPressed: rules.isEmpty
+                      ? null
+                      : () {
+                          var count = 0;
+                          for (final r in rules) {
+                            count += _recordDue(db, fx, r, me, partner);
                           }
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text(l.t('$count bills recorded.',
+                                  '$count számla rögzítve.'))));
                         },
-                        child: Text(l.t('Remove', 'Eltávolítás'))),
-                  ]),
-                ])),
-        ]));
+                ),
+              ],
+            ),
+          ),
+          if (rules.isEmpty)
+            DuoCard(
+              padding: const EdgeInsets.all(24),
+              margin: EdgeInsets.zero,
+              child: Column(children: [
+                DuoIconBox(Icons.autorenew_rounded, color: duo.muted, size: 44),
+                const SizedBox(height: 12),
+                Text(
+                  l.t('No recurring bills yet.',
+                      'Még nincs ismétlődő számla.'),
+                  style: text.bodyMedium?.copyWith(color: duo.muted),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                    onPressed: () => _showAddRuleDialog(context, db, me),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(l.t('Add your first recurring bill',
+                        'Első ismétlődő számla hozzáadása')))
+              ]),
+            ),
+          for (final rule in rules)
+            Builder(builder: (context) {
+              final cat = rule.categoryId == null
+                  ? null
+                  : db.findCategory(rule.categoryId!);
+              final accent = rule.autoCreate
+                  ? parseHexColor(cat?.color, scheme.primary)
+                  : duo.muted;
+              return DuoCard(
+                padding: const EdgeInsets.all(16),
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(children: [
+                      MerchantAvatar(
+                        icon: categoryIconFor(cat?.icon,
+                            fallbackKind: TxnKind.expense),
+                        customColor: accent,
+                        size: 40,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(rule.title,
+                                style: text.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${_frequency(l, rule.frequency)} · ${DateFormat.yMMMd(l.locale.languageCode).format(rule.nextDueOn)}',
+                              style: text.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            Money(rule.amountMinor, rule.currency).format(
+                                locale: l.locale.languageCode,
+                                hideAmounts: hidden),
+                            style: text.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 4),
+                          DuoBadge(
+                            rule.autoCreate
+                                ? l.t("Active", "Aktív")
+                                : l.t("Paused", "Szünetel"),
+                            color: rule.autoCreate ? duo.positive : duo.muted,
+                          ),
+                        ],
+                      ),
+                    ]),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Divider(),
+                    ),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      OutlinedButton(
+                          onPressed: () => _showAddRuleDialog(context, db, me,
+                              existing: rule),
+                          child: Text(l.t('Edit', 'Szerkesztés'))),
+                      TextButton(
+                          onPressed: () =>
+                              db.upsertRecurringRule(RecurringRule.fromJson({
+                                ...rule.toJson(),
+                                'auto_create': !rule.autoCreate,
+                                'updated_at': DateTime.now().toIso8601String()
+                              })),
+                          child: Text(rule.autoCreate
+                              ? l.t('Pause', 'Szüneteltetés')
+                              : l.t('Resume', 'Folytatás'))),
+                      TextButton(
+                          style: TextButton.styleFrom(
+                              foregroundColor: duo.negative),
+                          onPressed: () async {
+                            final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                        title: Text(l.t('Remove rule?',
+                                            'Szabály eltávolítása?')),
+                                        content: Text(rule.title),
+                                        actions: [
+                                          TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, false),
+                                              child: Text(
+                                                  l.t('Cancel', 'Mégse'))),
+                                          FilledButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, true),
+                                              child: Text(
+                                                  l.t('Remove', 'Eltávolítás')))
+                                        ]));
+                            if (confirmed == true) {
+                              db.upsertRecurringRule(RecurringRule.fromJson({
+                                ...rule.toJson(),
+                                'deleted_at': DateTime.now().toIso8601String(),
+                                'updated_at': DateTime.now().toIso8601String()
+                              }));
+                            }
+                          },
+                          child: Text(l.t('Remove', 'Eltávolítás'))),
+                    ]),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
   }
 }

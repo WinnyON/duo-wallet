@@ -135,6 +135,158 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
     final scenario =
         '${_startCtrl.text}|${_monthlyCtrl.text}|${_rateCtrl.text}|${_yearsCtrl.text}|${_taxCtrl.text}|$_compounding';
 
+    final duo = context.duo;
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
+
+    Widget netWorthCard({
+      required String title,
+      required String subtitle,
+      required int amountMinor,
+      required IconData icon,
+      required Color color,
+    }) =>
+        DuoCard(
+          padding: const EdgeInsets.all(16),
+          margin: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                DuoIconBox(icon, color: color, size: 34),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: text.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: duo.muted,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  Money(amountMinor, CurrencyCode.huf).format(
+                    locale: localeStr,
+                    hideAmounts: hideAmounts,
+                  ),
+                  style: text.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(subtitle, style: text.bodySmall),
+            ],
+          ),
+        );
+
+    final startField = TextField(
+      controller: _startCtrl,
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(
+        errorText: start == null
+            ? l10n.t('Enter a nonnegative amount',
+                'Adj meg nem negatív összeget')
+            : null,
+        labelText: l10n.t('Starting (HUF)', 'Kezdő összeg (Ft)'),
+      ),
+      onChanged: (_) => setState(() {}),
+    );
+    final monthlyField = TextField(
+      controller: _monthlyCtrl,
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(
+        errorText: monthly == null
+            ? l10n.t('Enter a nonnegative amount',
+                'Adj meg nem negatív összeget')
+            : null,
+        labelText: l10n.t('Monthly (HUF)', 'Havi megtakarítás (Ft)'),
+      ),
+      onChanged: (_) => setState(() {}),
+    );
+    final rateField = TextField(
+      controller: _rateCtrl,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(
+        errorText: annualRate == null
+            ? l10n.t('Use a rate from −100 to 100',
+                '−100 és 100 közötti kamat szükséges')
+            : null,
+        labelText: l10n.t('Annual Rate %', 'Éves kamat %'),
+      ),
+      onChanged: (_) => setState(() {}),
+    );
+    final yearsField = TextField(
+      controller: _yearsCtrl,
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(
+        errorText: years == null || years < 1 || years > 50
+            ? l10n.t('Use 1–50 years', '1–50 év szükséges')
+            : null,
+        labelText: l10n.t('Years', 'Futamidő (év)'),
+      ),
+      onChanged: (_) => setState(() {}),
+    );
+    final taxField = TextField(
+      controller: _taxCtrl,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(
+        errorText: tax == null || tax > 100
+            ? l10n.t('Use 0–100%', '0–100% szükséges')
+            : null,
+        labelText: l10n.t('Tax %', 'Kamatadó %'),
+      ),
+      onChanged: (_) => setState(() {}),
+    );
+    final compoundingField = DropdownButtonFormField<Compounding>(
+      isExpanded: true,
+      initialValue: _compounding,
+      decoration: InputDecoration(
+        labelText: l10n.t('Compounding', 'Tőkésítés'),
+      ),
+      items: [
+        DropdownMenuItem(
+          value: Compounding.daily,
+          child: Text(l10n.t('Daily', 'Napi')),
+        ),
+        DropdownMenuItem(
+          value: Compounding.monthly,
+          child: Text(l10n.t('Monthly', 'Havi')),
+        ),
+        DropdownMenuItem(
+          value: Compounding.quarterly,
+          child: Text(l10n.t('Quarterly', 'Negyedéves')),
+        ),
+        DropdownMenuItem(
+          value: Compounding.yearly,
+          child: Text(l10n.t('Yearly', 'Éves')),
+        ),
+      ],
+      onChanged: (v) {
+        if (v != null) setState(() => _compounding = v);
+      },
+    );
+
+    Widget fieldPair(Widget left, Widget right) => largeText
+        ? Column(children: [left, const SizedBox(height: 12), right])
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: left),
+              const SizedBox(width: 10),
+              Expanded(child: right),
+            ],
+          );
+
     return Scaffold(
       appBar: AppBar(
           leading: IconButton(
@@ -143,302 +295,167 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
               onPressed: () => AppShell.openDrawer(context)),
           title: Text(l10n.savings)),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
           // Strictly separated Net Worth cards (Mine vs Common)
-          Column(
-            children: [
-              SizedBox(
-                child: DuoSection(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.netWorthMine,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          Money(myNetWorthMinor, CurrencyCode.huf).format(
-                            locale: localeStr,
-                            hideAmounts: hideAmounts,
-                          ),
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
-                              ?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          l10n.t(
-                            'Your personal accounts only',
-                            'Csak a saját számláid',
-                          ),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
+          if (largeText)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                netWorthCard(
+                  title: l10n.netWorthMine,
+                  subtitle: l10n.t(
+                      'Your personal accounts only', 'Csak a saját számláid'),
+                  amountMinor: myNetWorthMinor,
+                  icon: Icons.person_outline_rounded,
+                  color: scheme.primary,
+                ),
+                const SizedBox(height: 10),
+                netWorthCard(
+                  title: l10n.netWorthCommon,
+                  subtitle: l10n.t(
+                      'Shared common accounts', 'Közös számlák egyenlege'),
+                  amountMinor: commonNetWorthMinor,
+                  icon: Icons.people_outline_rounded,
+                  color: duo.positive,
+                ),
+              ],
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: netWorthCard(
+                    title: l10n.netWorthMine,
+                    subtitle: l10n.t('Your personal accounts only',
+                        'Csak a saját számláid'),
+                    amountMinor: myNetWorthMinor,
+                    icon: Icons.person_outline_rounded,
+                    color: scheme.primary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              SizedBox(
-                child: DuoSection(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.netWorthCommon,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          Money(commonNetWorthMinor, CurrencyCode.huf).format(
-                            locale: localeStr,
-                            hideAmounts: hideAmounts,
-                          ),
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
-                              ?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          l10n.t(
-                            'Shared common accounts',
-                            'Közös számlák egyenlege',
-                          ),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: netWorthCard(
+                    title: l10n.netWorthCommon,
+                    subtitle: l10n.t(
+                        'Shared common accounts', 'Közös számlák egyenlege'),
+                    amountMinor: commonNetWorthMinor,
+                    icon: Icons.people_outline_rounded,
+                    color: duo.positive,
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
+              ],
+            ),
+          const SizedBox(height: 20),
 
           // Savings & Deposit Projections
-          Text(
-            l10n.t(
-              'Savings & Deposit Projections (12 Months)',
-              'Megtakarítási és lekötési előrejelzés (12 hó)',
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text(
+              l10n.t(
+                'Savings & Deposit Projections (12 Months)',
+                'Megtakarítási és lekötési előrejelzés (12 hó)',
+              ),
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
-            style: Theme.of(context).textTheme.titleMedium,
           ),
-          const SizedBox(height: 8),
           if (savingsAccounts.isEmpty)
-            DuoSection(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  l10n.t(
-                    'No savings or interest-bearing accounts yet.',
-                    'Még nincs kamatozó megtakarítási számla.',
-                  ),
+            DuoCard(
+              padding: const EdgeInsets.all(18),
+              margin: EdgeInsets.zero,
+              child: Text(
+                l10n.t(
+                  'No savings or interest-bearing accounts yet.',
+                  'Még nincs kamatozó megtakarítási számla.',
                 ),
+                style: text.bodyMedium?.copyWith(color: duo.muted),
+              ),
+            )
+          else
+            DuoCard(
+              padding: EdgeInsets.zero,
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < savingsAccounts.length; i++) ...[
+                    if (i > 0) const Divider(indent: 68),
+                    Builder(
+                      builder: (context) {
+                        final a = savingsAccounts[i];
+                        final balMinor = db.computeAccountBalanceMinor(
+                          a.id,
+                          currentUserId: meId,
+                        );
+                        final rate = a.interestRatePct ?? 0.0;
+                        final comp = a.compounding ?? Compounding.monthly;
+                        final proj = project(
+                          startMinor: balMinor,
+                          monthlyContributionMinor: 0,
+                          annualRatePct: rate,
+                          compounding: comp,
+                          months: 12,
+                          taxPct: a.interestTaxPct,
+                        );
+                        return DuoMoneyRow(
+                          leading: MerchantAvatar(
+                            name: a.name,
+                            icon: Icons.savings_outlined,
+                            customColor: duo.positive,
+                            size: 40,
+                          ),
+                          title: '${a.name} · ${rate.toStringAsFixed(2)}%',
+                          subtitle: Text(
+                            '${l10n.t("Current", "Jelenlegi")}: ${Money(balMinor, a.currency).format(locale: localeStr, hideAmounts: hideAmounts)}',
+                          ),
+                          amount: Money(proj.finalBalanceMinor, a.currency)
+                              .format(
+                                  locale: localeStr, hideAmounts: hideAmounts),
+                          amountSubtitle:
+                              '+${Money(proj.totalInterestMinor, a.currency).format(locale: localeStr, hideAmounts: hideAmounts)} / 1 yr',
+                        );
+                      },
+                    ),
+                  ],
+                ],
               ),
             ),
-          for (final a in savingsAccounts)
-            Builder(
-              builder: (context) {
-                final balMinor = db.computeAccountBalanceMinor(
-                  a.id,
-                  currentUserId: meId,
-                );
-                final rate = a.interestRatePct ?? 0.0;
-                final comp = a.compounding ?? Compounding.monthly;
-                final proj = project(
-                  startMinor: balMinor,
-                  monthlyContributionMinor: 0,
-                  annualRatePct: rate,
-                  compounding: comp,
-                  months: 12,
-                  taxPct: a.interestTaxPct,
-                );
-                return DuoSection(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: ListTile(
-                    leading: MerchantAvatar(
-                      name: a.name,
-                      icon: Icons.savings_outlined,
-                    ),
-                    title: Text(
-                      '${a.name} • ${rate.toStringAsFixed(2)}%',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                    subtitle: Text(
-                      '${l10n.t("Current:", "Jelenlegi:")} '
-                      '${Money(balMinor, a.currency).format(locale: localeStr, hideAmounts: hideAmounts)}  →  '
-                      '${l10n.t("In 1 yr:", "1 év múlva:")} '
-                      '${Money(proj.finalBalanceMinor, a.currency).format(locale: localeStr, hideAmounts: hideAmounts)} '
-                      '(+${Money(proj.totalInterestMinor, a.currency).format(locale: localeStr, hideAmounts: hideAmounts)})',
-                      style: const TextStyle(
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
 
           // Standalone Interest Calculator
-          DuoSection(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.interestCalculator,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  Column(
-                    children: [
-                      SizedBox(
-                        child: TextField(
-                          controller: _startCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            errorText: start == null
-                                ? l10n.t('Enter a nonnegative amount',
-                                    'Adj meg nem negatív összeget')
-                                : null,
-                            labelText:
-                                l10n.t('Starting (HUF)', 'Kezdő összeg (Ft)'),
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        child: TextField(
-                          controller: _monthlyCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            errorText: monthly == null
-                                ? l10n.t('Enter a nonnegative amount',
-                                    'Adj meg nem negatív összeget')
-                                : null,
-                            labelText: l10n.t(
-                                'Monthly (HUF)', 'Havi megtakarítás (Ft)'),
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Column(
-                    children: [
-                      SizedBox(
-                        child: TextField(
-                          controller: _rateCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: InputDecoration(
-                            errorText: annualRate == null
-                                ? l10n.t('Use a rate from −100 to 100',
-                                    '−100 és 100 közötti kamat szükséges')
-                                : null,
-                            labelText: l10n.t('Annual Rate %', 'Éves kamat %'),
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        child: TextField(
-                          controller: _yearsCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            errorText: years == null || years < 1 || years > 50
-                                ? l10n.t('Use 1–50 years', '1–50 év szükséges')
-                                : null,
-                            labelText: l10n.t('Years', 'Futamidő (év)'),
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        child: TextField(
-                          controller: _taxCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: InputDecoration(
-                            errorText: tax == null || tax > 100
-                                ? l10n.t('Use 0–100%', '0–100% szükséges')
-                                : null,
-                            labelText: l10n.t('Tax %', 'Kamatadó %'),
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<Compounding>(
-                    initialValue: _compounding,
-                    decoration: InputDecoration(
-                      labelText: l10n.t('Compounding', 'Tőkésítés'),
+          DuoCard(
+            padding: const EdgeInsets.all(16),
+            margin: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.interestCalculator,
+                  style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 14),
+                fieldPair(startField, monthlyField),
+                const SizedBox(height: 12),
+                fieldPair(rateField, yearsField),
+                const SizedBox(height: 12),
+                fieldPair(taxField, compoundingField),
+                const SizedBox(height: 16),
+                if (inputsValid && !projectionSafe)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      l10n.t(
+                          'This projection exceeds supported money precision. Reduce the amount, rate or duration.',
+                          'A terv meghaladja a támogatott pénzpontosságot. Csökkentsd az összeget, kamatot vagy futamidőt.'),
+                      style: TextStyle(color: scheme.error),
                     ),
-                    items: [
-                      DropdownMenuItem(
-                        value: Compounding.daily,
-                        child: Text(l10n.t('Daily', 'Napi')),
-                      ),
-                      DropdownMenuItem(
-                        value: Compounding.monthly,
-                        child: Text(l10n.t('Monthly', 'Havi')),
-                      ),
-                      DropdownMenuItem(
-                        value: Compounding.quarterly,
-                        child: Text(l10n.t('Quarterly', 'Negyedéves')),
-                      ),
-                      DropdownMenuItem(
-                        value: Compounding.yearly,
-                        child: Text(l10n.t('Yearly', 'Éves')),
-                      ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _compounding = v);
-                    },
                   ),
-                  const Divider(height: 28),
-                  if (inputsValid && !projectionSafe)
-                    Text(
-                        l10n.t(
-                            'This projection exceeds supported money precision. Reduce the amount, rate or duration.',
-                            'A terv meghaladja a támogatott pénzpontosságot. Csökkentsd az összeget, kamatot vagy futamidőt.'),
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error)),
-                  if (valid)
-                    Wrap(
-                      spacing: 16,
+                if (valid)
+                  DuoWell(
+                    padding: const EdgeInsets.all(14),
+                    child: Wrap(
+                      spacing: 18,
                       runSpacing: 12,
                       children: [
                         _resultItem(
@@ -447,7 +464,8 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                           Money(
                             calcProjection.finalBalanceMinor,
                             CurrencyCode.huf,
-                          ).format(locale: localeStr, hideAmounts: hideAmounts),
+                          ).format(
+                              locale: localeStr, hideAmounts: hideAmounts),
                         ),
                         _resultItem(
                           context,
@@ -455,7 +473,8 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                           Money(
                             calcProjection.totalContributedMinor,
                             CurrencyCode.huf,
-                          ).format(locale: localeStr, hideAmounts: hideAmounts),
+                          ).format(
+                              locale: localeStr, hideAmounts: hideAmounts),
                         ),
                         _resultItem(
                           context,
@@ -463,12 +482,14 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                           Money(
                             calcProjection.totalInterestMinor,
                             CurrencyCode.huf,
-                          ).format(locale: localeStr, hideAmounts: hideAmounts),
+                          ).format(
+                              locale: localeStr, hideAmounts: hideAmounts),
                         ),
                       ],
                     ),
-                  const SizedBox(height: 16),
-                  FilledButton.tonalIcon(
+                  ),
+                const SizedBox(height: 14),
+                FilledButton.tonalIcon(
                     onPressed:
                         _reviewing ||
                                 !valid ||
@@ -638,7 +659,6 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                 ],
               ),
             ),
-          ),
         ],
       ),
     );

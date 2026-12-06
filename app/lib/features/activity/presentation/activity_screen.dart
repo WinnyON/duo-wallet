@@ -39,6 +39,7 @@ class ActivityScreen extends ConsumerWidget {
         .where((a) => sharedEventTypes.contains(a.eventType))
         .toList();
 
+    final duo = context.duo;
     return Scaffold(
       appBar: AppBar(
           leading: IconButton(
@@ -47,68 +48,74 @@ class ActivityScreen extends ConsumerWidget {
               onPressed: () => AppShell.goBackOrHome(context)),
           title: Text(l10n.activity)),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
-          DuoSection(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  const DuoIconBox(Icons.lock_outline),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      l10n.t(
-                        'Only shared events appear here (Together expenses, settlements, shared goals, and common-account contributions). Private actions never generate activity entries.',
-                        'Itt csak a közös események jelennek meg (Közös kiadások, elszámolások, közös célok és befizetések). A privát műveletek nem kerülnek a hírfolyamba.',
-                      ),
-                      style: Theme.of(context).textTheme.bodySmall,
+          DuoCard(
+            padding: const EdgeInsets.all(14),
+            margin: const EdgeInsets.only(bottom: 14),
+            child: Row(
+              children: [
+                DuoIconBox(Icons.lock_outline, color: duo.info, size: 36),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    l10n.t(
+                      'Only shared events appear here (Together expenses, settlements, shared goals, and common-account contributions). Private actions never generate activity entries.',
+                      'Itt csak a közös események jelennek meg (Közös kiadások, elszámolások, közös célok és befizetések). A privát műveletek nem kerülnek a hírfolyamba.',
                     ),
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
           if (activities.isEmpty)
-            DuoSection(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Text(
-                  l10n.t(
-                    'No shared activity yet.',
-                    'Még nincs közös aktivitás.',
-                  ),
+            DuoCard(
+              padding: const EdgeInsets.all(24),
+              margin: EdgeInsets.zero,
+              child: Text(
+                l10n.t(
+                  'No shared activity yet.',
+                  'Még nincs közös aktivitás.',
                 ),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(color: duo.muted),
               ),
-            ),
-          for (final act in activities)
-            DuoSection(
-              margin: const EdgeInsets.only(bottom: 10),
-              child: ListTile(
-                leading: MerchantAvatar(
-                  name: act.eventType,
-                  icon: _iconForEvent(act.eventType),
-                ),
-                title: Text(
-                  activityDisplaySummary(act,
-                      locale: localeStr, hideAmounts: hideAmounts),
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
+            )
+          else
+            DuoCard(
+              padding: EdgeInsets.zero,
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < activities.length; i++) ...[
+                    if (i > 0) const Divider(indent: 68),
+                    DuoMoneyRow(
+                      leading: MerchantAvatar(
+                        name: activities[i].eventType,
+                        icon: _iconForEvent(activities[i].eventType),
+                        customColor:
+                            activities[i].eventType == 'settlement_confirmed'
+                                ? duo.positive
+                                : duo.info,
+                        size: 40,
                       ),
-                ),
-                subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(DateFormat.yMMMd(localeStr)
+                      title: activityDisplaySummary(activities[i],
+                          locale: localeStr, hideAmounts: hideAmounts),
+                      subtitle: Text(DateFormat.yMMMd(localeStr)
                           .add_Hm()
-                          .format(act.createdAt)),
-                      if (act.amountMinor != null)
-                        Text(
-                            Money(act.amountMinor!, act.currency).format(
-                                locale: localeStr, hideAmounts: hideAmounts),
-                            style: Theme.of(context).textTheme.titleSmall),
-                    ]),
+                          .format(activities[i].createdAt)),
+                      amount: activities[i].amountMinor != null
+                          ? Money(activities[i].amountMinor!,
+                                  activities[i].currency)
+                              .format(
+                                  locale: localeStr, hideAmounts: hideAmounts)
+                          : null,
+                    ),
+                  ],
+                ],
               ),
             ),
         ],

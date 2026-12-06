@@ -1,3 +1,15 @@
+# Android v1.0.0-beta.10
+
+Comprehensive UI/UX redesign modeled on modern personal and couples finance apps (layered light surfaces `#F4F6FA` canvas / `#FFFFFF` bordered cards / `#EFF3F8` inset wells, right-aligned tabular figures, left-anchored tinted category and account icons, clean pill filters and bottom navigation active indicator).
+
+Fixes dashboard row stacking on 360dp viewports, removes overlapping extended FABs on Transactions, Accounts, and Categories, fixes floating label collisions in Goals, replaces the missing arrow glyph and broken alignment on Savings & Net Worth, adds compact Y-axis formatting in Statistics, improves Settle-Up hero contrast, and prevents localized Hungarian CTA truncation on 320px screens. Production sessions also hide demo badges and local-only privacy copy.
+
+- Static analysis clean (`flutter analyze`: 0 issues). 86 tests passed, with one opt-in live-backend test skipped.
+- All 16 routes verified across 360px/320px widths, 1.0x–2.0x text scales, EN/HU locales, empty/extreme states, and keyboard-open sheets, plus visual screenshot review.
+- Version code 10 (`1.0.0-beta.10+10`), application ID `com.duowallet.app`; signed with existing release certificate (`461e7e571415bb4e25d21c05ea062937a41a6f8721ae056b4340f64ac872c72c`) and production configuration.
+- APK SHA-256: `bf3090f61ea5f2825bdd8a173e0daf39dd3edad93b9be5e3f3a9d0ebb6e5bc64`.
+- Physical-device installation and live sync still require user verification.
+
 # Android v1.0.0-beta.9
 
 Adds gallery profile photos, saved as bounded PNG thumbnails in the existing profile field so they remain available offline and use the existing profile sync and backup. Choose Photo in Household & Profile, select an image, then Save changes. Existing photo URLs remain supported. No database migration or public image bucket is required.
