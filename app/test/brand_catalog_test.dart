@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:duo_wallet/core/catalog/brand_catalog.dart';
 import 'package:duo_wallet/core/db/app_database.dart';
 import 'package:duo_wallet/core/db/tables/tables.dart';
@@ -12,18 +14,49 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('BrandCatalog matches banks and merchants with diacritic folding', () {
+  test(
+      'BrandCatalog matches HU, RO & EU brands and every brand has a bundled logo PNG',
+      () {
+    // Hungarian & European banks
     expect(BrandCatalog.matchBank('OTP Bank')?.id, 'otp');
     expect(BrandCatalog.matchBank('Revolut EUR')?.id, 'revolut');
     expect(BrandCatalog.matchBank('PMÁP / Savings')?.id, 'mak');
     expect(BrandCatalog.matchBank('Allamkincstar')?.id, 'mak');
     expect(BrandCatalog.matchBank('Sam Cash'), isNull);
 
+    // Romanian banks
+    expect(BrandCatalog.matchBank('Banca Transilvania RON')?.id, 'bt');
+    expect(BrandCatalog.matchBank('BT Pay')?.id, 'bt');
+    expect(BrandCatalog.matchBank('ING HomeBank')?.id, 'ing');
+    expect(BrandCatalog.matchBank('BCR George')?.id, 'bcr');
+    expect(BrandCatalog.matchBank('BRD')?.id, 'brd');
+    expect(BrandCatalog.matchBank('Salt Bank')?.id, 'salt');
+
+    // Hungarian, Romanian & European merchants
     expect(BrandCatalog.matchMerchant('Lidl')?.id, 'lidl');
+    expect(BrandCatalog.matchMerchant('Kaufland')?.id, 'kaufland');
+    expect(BrandCatalog.matchMerchant('Carrefour Market')?.id, 'carrefour');
+    expect(BrandCatalog.matchMerchant('Mega Image')?.id, 'megaimage');
+    expect(BrandCatalog.matchMerchant('eMAG')?.id, 'emag');
+    expect(BrandCatalog.matchMerchant('Amazon.de')?.id, 'amazon');
+    expect(BrandCatalog.matchMerchant('MediaMarkt')?.id, 'mediamarkt');
+    expect(BrandCatalog.matchMerchant('Carturesti')?.id, 'carturesti');
+    expect(BrandCatalog.matchMerchant('Cărturești')?.id, 'carturesti');
+    expect(BrandCatalog.matchMerchant('Dedeman')?.id, 'dedeman');
+    expect(BrandCatalog.matchMerchant('Glovo')?.id, 'glovo');
     expect(BrandCatalog.matchMerchant('MVM Next')?.id, 'mvm');
     expect(BrandCatalog.matchMerchant('Netflix Standard')?.id, 'netflix');
     expect(BrandCatalog.matchMerchant('Meki lunch')?.id, 'mcdonalds');
     expect(BrandCatalog.matchMerchant('Money transfer'), isNull);
+
+    // Every single brand entry must have a unique id and bundled real PNG asset
+    final all = [...BrandCatalog.banks, ...BrandCatalog.merchants];
+    final ids = all.map((b) => b.id).toSet();
+    expect(ids.length, all.length, reason: 'Duplicate brand IDs found');
+    for (final brand in all) {
+      expect(File(brand.logoAsset).existsSync(), isTrue,
+          reason: 'Missing bundled logo asset ${brand.logoAsset}');
+    }
 
     expect(CustomPlaceIcons.assetForCategoryKey('groceries'),
         'assets/icons/groceries.png');
@@ -114,7 +147,19 @@ void main() {
     await tester.tap(find.text('Open Account'));
     await tester.pumpAndSettle();
 
+    expect(find.widgetWithText(ChoiceChip, 'Banca Transilvania'), findsOneWidget);
     final revolutChip = find.widgetWithText(ChoiceChip, 'Revolut');
+    await tester.scrollUntilVisible(
+      revolutChip,
+      120,
+      scrollable: find
+          .descendant(
+            of: find.byType(BrandQuickPicker),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
     expect(revolutChip, findsOneWidget);
     await tester.tap(revolutChip);
     await tester.pumpAndSettle();

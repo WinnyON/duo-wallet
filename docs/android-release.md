@@ -1,3 +1,14 @@
+# Android v1.0.0-beta.12
+
+Replaces monogram brand badges with 185 real official bank and merchant logos bundled offline (`app/assets/brands/*.png`) so every account, transaction, and recurring bill renders crisp authentic brand marks with zero network dependency.
+
+Expands the catalog to 41 Hungarian, Romanian, and European banks/fintechs/brokers (including Banca Transilvania / BT Pay, BCR / George, BRD, ING Bank, CEC Bank, Salt Bank, Garanti BBVA, Alpha Bank, Libra Internet Bank, Exim Banca Românească, Vista Bank, Intesa Sanpaolo / First Bank, Edenred, Pluxee, TradeVille, OTP, K&H, MBH, Erste, Raiffeisen, UniCredit, Revolut, Wise, N26, and more) and 144 merchants across Hungary, Romania, and major European supermarkets and online stores (Lidl, Kaufland, Carrefour, Mega Image, Profi, Penny, Auchan, Rewe, Edeka, Billa, Mercadona, Albert Heijn, Biedronka, eMAG, Amazon, MediaMarkt, Alza, Altex, Flanco, Dedeman, IKEA, Zalando, Wolt, Glovo, Bolt, Cărturești, and more), with Romanian and Hungarian diacritic-insensitive search and matching.
+
+- Static analysis clean (`flutter analyze`: 0 issues). 89 tests passed, with one opt-in live-backend test skipped; includes full asset integrity verification for all 185 brand PNGs.
+- Version code 12 (`1.0.0-beta.12+12`), application ID `com.duowallet.app`; signed with existing release certificate (`461e7e571415bb4e25d21c05ea062937a41a6f8721ae056b4340f64ac872c72c`) and production configuration.
+- APK SHA-256: `b0d3352ba7ab8d499458ddf7ef954675989344500772da5f0db9b83311e9085c`.
+- Physical-device installation and live sync still require user verification.
+
 # Android v1.0.0-beta.11
 
 Adds an offline catalog of 88 Hungarian, European, and global banks & merchants (OTP Bank, Revolut, Wise, K&H, Erste, MBH, Raiffeisen, MÁK/PMÁP, Lidl, Aldi, Spar, Wolt, Foodora, MVM Next, Telekom, MOL, IKEA, Netflix, Spotify, and more) with official brand logo badges, searchable pickers in Add Account and Quick Add Transaction, automatic category matching, and automatic brand recognition across all ledgers.

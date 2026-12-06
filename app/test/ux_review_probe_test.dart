@@ -122,7 +122,13 @@ void main() {
         if (capture) {
           await tester.runAsync(() async {
             final ctx = boundary.currentContext!;
-            for (final asset in CustomPlaceIcons.allAssets) {
+            for (final asset in [
+              ...CustomPlaceIcons.allAssets,
+              'assets/brands/lidl.png',
+              'assets/brands/mvm.png',
+              'assets/brands/netflix.png',
+              'assets/brands/mak.png',
+            ]) {
               await precacheImage(AssetImage(asset), ctx);
             }
           });
