@@ -18,10 +18,6 @@ void selectFirstYear(WidgetTester tester) {
       LineTouchResponse([TouchLineBarSpot(bar, 0, bar.spots.first, 0)]));
 }
 
-Finder periodSelector() => find.byWidgetPredicate((w) =>
-    w is DropdownButtonFormField<int> &&
-    w.key.toString().contains('bucket-selector'));
-
 void main() {
   test('cash-flow totals use HUF base amounts and recorded personal shares',
       () {
@@ -100,6 +96,7 @@ void main() {
     final c = await mount(tester, db);
     c.read(appRouterProvider).go('/stats');
     await tester.pumpAndSettle();
+    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'All time'));
     selectFirstYear(tester);
     await tester.pumpAndSettle();
     await tapVisible(
@@ -127,20 +124,20 @@ void main() {
     final c = await mount(tester, db);
     c.read(appRouterProvider).go('/stats');
     await tester.pumpAndSettle();
+    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'All time'));
     selectFirstYear(tester);
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chart-view-entries')), findsOneWidget);
     db.saveTransaction(
         record('older', DateTime(2023, 2), TxnKind.expense, 9000),
         fromSync: true);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(periodSelector(), 300,
-        scrollable: find.byType(Scrollable).hitTestable().first);
-    final selector = tester.widget<DropdownButton<int>>(find.descendant(
-        of: periodSelector(),
-        matching: find.byWidgetPredicate((w) => w is DropdownButton<int>)));
-    final choice =
-        selector.items!.singleWhere((item) => item.value == selector.value);
-    expect((choice.child as Text).data, '2024');
+    // Popup stays anchored on 2024 even after 2023 is inserted before it
+    expect(
+        find.byKey(ValueKey('chart-selected-popup-${DateTime(2024, 1, 1)}')),
+        findsOneWidget);
+    await tapVisible(tester, find.byKey(const ValueKey('chart-popup-close')));
+    expect(find.byKey(const ValueKey('chart-view-entries')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

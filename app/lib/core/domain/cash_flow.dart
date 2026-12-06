@@ -1,7 +1,7 @@
 import '../db/tables/tables.dart';
 import 'views.dart';
 
-enum ReportingRange { allTime, year, month }
+enum ReportingRange { week, month, year, allTime }
 
 class CashFlowBucket {
   const CashFlowBucket(
@@ -15,6 +15,13 @@ class CashFlowBucket {
   bool contains(DateTime date) => !date.isBefore(start) && date.isBefore(end);
 }
 
+DateTime subtractOneMonth(DateTime date) {
+  final targetMonthStart = DateTime(date.year, date.month - 1, 1);
+  final lastDay = DateTime(targetMonthStart.year, targetMonthStart.month + 1, 0).day;
+  return DateTime(
+      targetMonthStart.year, targetMonthStart.month, date.day > lastDay ? lastDay : date.day);
+}
+
 List<CashFlowBucket> cashFlowBuckets(
     {required Iterable<Txn> transactions,
     required ReportingRange range,
@@ -22,39 +29,74 @@ List<CashFlowBucket> cashFlowBuckets(
     required int month,
     required ExpenseView view,
     required String meId,
-    required DateTime now}) {
+    required DateTime now,
+    bool upToToday = false}) {
   final visible = transactions
       .where((t) =>
           t.deletedAt == null &&
           (t.visibility == VisibilityLevel.shared || t.createdBy == meId))
       .toList();
+  final today = DateTime(now.year, now.month, now.day);
   final dates = visible.map((t) => t.occurredOn.year).toList()..sort();
-  final firstYear = dates.isEmpty ? now.year : dates.first;
-  final lastYear = dates.isEmpty ? now.year : dates.last;
-  final count = switch (range) {
-    ReportingRange.allTime => lastYear - firstYear + 1,
-    ReportingRange.year => 12,
-    ReportingRange.month => DateTime(year, month + 1, 0).day,
-  };
-  return List.generate(count, (index) {
-    final start = switch (range) {
-      ReportingRange.allTime => DateTime(firstYear + index),
-      ReportingRange.year => DateTime(year, index + 1),
-      ReportingRange.month => DateTime(year, month, index + 1),
-    };
-    final end = switch (range) {
-      ReportingRange.allTime => DateTime(start.year + 1),
-      ReportingRange.year => DateTime(start.year, start.month + 1),
-      ReportingRange.month => DateTime(start.year, start.month, start.day + 1),
-    };
-    var expense = 0, income = 0;
-    for (final t in visible) {
-      if (!t.occurredOn.isBefore(start) && t.occurredOn.isBefore(end)) {
-        expense += amountFor(t, view, meId);
-        income += incomeFor(t, view, meId);
+  final firstYear = dates.isEmpty ? today.year : dates.first;
+  final lastYear = dates.isEmpty ? today.year : dates.last;
+
+  final List<(DateTime, DateTime)> spans;
+  switch (range) {
+    case ReportingRange.week:
+      final startDay = DateTime(today.year, today.month, today.day - 6);
+      spans = List.generate(7, (i) {
+        final s = DateTime(startDay.year, startDay.month, startDay.day + i);
+        return (s, DateTime(s.year, s.month, s.day + 1));
+      });
+    case ReportingRange.month:
+      if (upToToday) {
+        final startDay = subtractOneMonth(today);
+        final count = today.difference(startDay).inDays + 1;
+        spans = List.generate(count, (i) {
+          final s = DateTime(startDay.year, startDay.month, startDay.day + i);
+          return (s, DateTime(s.year, s.month, s.day + 1));
+        });
+      } else {
+        final count = DateTime(year, month + 1, 0).day;
+        spans = List.generate(count, (i) {
+          final s = DateTime(year, month, i + 1);
+          return (s, DateTime(s.year, s.month, s.day + 1));
+        });
       }
-    }
-    return CashFlowBucket(
-        start: start, end: end, expenseMinor: expense, incomeMinor: income);
-  });
+    case ReportingRange.year:
+      if (upToToday) {
+        final firstMonth = DateTime(today.year, today.month - 11, 1);
+        spans = List.generate(12, (i) {
+          final s = DateTime(firstMonth.year, firstMonth.month + i, 1);
+          return (s, DateTime(s.year, s.month + 1, 1));
+        });
+      } else {
+        spans = List.generate(12, (i) {
+          final s = DateTime(year, i + 1, 1);
+          return (s, DateTime(s.year, s.month + 1, 1));
+        });
+      }
+    case ReportingRange.allTime:
+      final count = lastYear - firstYear + 1;
+      spans = List.generate(count, (i) {
+        final s = DateTime(firstYear + i, 1, 1);
+        return (s, DateTime(s.year + 1, 1, 1));
+      });
+  }
+
+  return [
+    for (final (start, end) in spans)
+      () {
+        var expense = 0, income = 0;
+        for (final t in visible) {
+          if (!t.occurredOn.isBefore(start) && t.occurredOn.isBefore(end)) {
+            expense += amountFor(t, view, meId);
+            income += incomeFor(t, view, meId);
+          }
+        }
+        return CashFlowBucket(
+            start: start, end: end, expenseMinor: expense, incomeMinor: income);
+      }(),
+  ];
 }

@@ -292,16 +292,113 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen> {
                                         'Hívj meg egy társat a kiadások megosztásához.')),
                                   if (scope == Scope.together &&
                                       hasPartner) ...[
-                                    Text(l.t('Creator share: $pct%',
-                                        'Létrehozó része: $pct%')),
-                                    Slider(
-                                        value: pct.toDouble(),
-                                        min: 0,
-                                        max: 100,
-                                        divisions: 20,
-                                        label: '$pct%',
-                                        onChanged: (v) =>
-                                            update(() => pct = v.round())),
+                                    ValueListenableBuilder<TextEditingValue>(
+                                      valueListenable: amount,
+                                      builder: (ctx, amountVal, _) {
+                                        final me =
+                                            ref.read(currentUserIdProvider);
+                                        final partnerId =
+                                            ref.read(partnerUserIdProvider);
+                                        final myName =
+                                            db.findProfile(me)?.displayName ??
+                                                l.viewIndividual;
+                                        final partnerName = db
+                                                .findProfile(partnerId)
+                                                ?.displayName ??
+                                            l.partnerPersonalAccount;
+                                        final parsed =
+                                            parsePositiveAmount(amountVal.text);
+                                        final totalMinor = parsed == null
+                                            ? 0
+                                            : Money.fromMajor(parsed, currency)
+                                                .amountMinor;
+                                        final split = totalMinor > 0
+                                            ? calculatePercentageSplit(
+                                                amountMinor: totalMinor,
+                                                baseAmountMinor: totalMinor,
+                                                userA: me,
+                                                userB: partnerId,
+                                                pctA: pct,
+                                              )
+                                            : null;
+                                        final locale = l.locale.languageCode;
+                                        final myAmt = split == null
+                                            ? '—'
+                                            : Money(split.sharesMinor[me]!,
+                                                    currency)
+                                                .format(locale: locale);
+                                        final partnerAmt = split == null
+                                            ? '—'
+                                            : Money(
+                                                    split
+                                                        .sharesMinor[partnerId]!,
+                                                    currency)
+                                                .format(locale: locale);
+                                        final txt = Theme.of(ctx).textTheme;
+                                        return Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            const SizedBox(height: 8),
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Text('$myName · $pct%',
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style:
+                                                              txt.labelSmall),
+                                                      Text(myAmt,
+                                                          style: txt.titleSmall
+                                                              ?.copyWith(
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700)),
+                                                    ],
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment.end,
+                                                    children: [
+                                                      Text(
+                                                          '$partnerName · ${100 - pct}%',
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style:
+                                                              txt.labelSmall),
+                                                      Text(partnerAmt,
+                                                          style: txt.titleSmall
+                                                              ?.copyWith(
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700)),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            Slider(
+                                                value: pct.toDouble(),
+                                                min: 0,
+                                                max: 100,
+                                                divisions: 20,
+                                                label: '$pct%',
+                                                onChanged: (v) => update(
+                                                    () => pct = v.round())),
+                                          ],
+                                        );
+                                      },
+                                    ),
                                   ],
                                   TextButton.icon(
                                       icon: const Icon(Icons.calendar_today),

@@ -24,8 +24,45 @@ import 'features/stats/presentation/stats_screen.dart';
 import 'features/transactions/presentation/transactions_screen.dart';
 import 'theme.dart';
 
+class AppNavHistory {
+  final List<String> _stack = ['/'];
+  bool _restoring = false;
+
+  bool get canGoBack => _stack.length > 1;
+
+  void record(String uri) {
+    if (_restoring || uri.isEmpty) return;
+    if (_stack.isNotEmpty && _stack.last == uri) return;
+    _stack.add(uri);
+    if (_stack.length > 50) _stack.removeAt(0);
+  }
+
+  String? popPrevious(String currentUri) {
+    if (_stack.length <= 1) return null;
+    if (_stack.last == currentUri) {
+      _stack.removeLast();
+    }
+    if (_stack.isEmpty) return null;
+    return _stack.last;
+  }
+
+  void runRestoring(VoidCallback action) {
+    _restoring = true;
+    try {
+      action();
+    } finally {
+      _restoring = false;
+    }
+  }
+}
+
+final navHistoryProvider = Provider<AppNavHistory>((ref) {
+  return AppNavHistory();
+});
+
 final appRouterProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
+  final history = ref.read(navHistoryProvider);
+  final router = GoRouter(
     initialLocation: '/',
     routes: [
       StatefulShellRoute.indexedStack(
@@ -108,6 +145,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  void onRouteChange() {
+    final uri = router.routerDelegate.currentConfiguration.uri.toString();
+    if (uri.isNotEmpty) history.record(uri);
+  }
+
+  router.routerDelegate.addListener(onRouteChange);
+  ref.onDispose(() {
+    router.routerDelegate.removeListener(onRouteChange);
+    router.dispose();
+  });
+  return router;
 });
 
 final GlobalKey<ScaffoldState> appShellScaffoldKey = GlobalKey<ScaffoldState>();
@@ -138,10 +186,25 @@ class AppShell extends ConsumerWidget {
   }
 
   static void goBackOrHome(BuildContext context) {
+    final scaffold = appShellScaffoldKey.currentState;
+    if (scaffold?.isDrawerOpen == true) {
+      scaffold!.closeDrawer();
+      return;
+    }
+    final history = ProviderScope.containerOf(context, listen: false)
+        .read(navHistoryProvider);
+    final router = GoRouter.of(context);
+    final currentUri =
+        router.routerDelegate.currentConfiguration.uri.toString();
+    final previous = history.popPrevious(currentUri);
+    if (previous != null) {
+      history.runRestoring(() => router.go(previous));
+      return;
+    }
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go('/');
+      router.go('/');
     }
   }
 
@@ -212,10 +275,14 @@ class AppShell extends ConsumerWidget {
           ),
         );
 
+    final navHistory = ref.watch(navHistoryProvider);
+    final canExitApp =
+        !navHistory.canGoBack && !context.canPop() && location == '/';
+
     return PopScope(
-      canPop: context.canPop() || location == '/',
+      canPop: canExitApp,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop || !isTabRoute) return;
+        if (didPop) return;
         goBackOrHome(context);
       },
       child: Scaffold(
@@ -420,12 +487,7 @@ class AppShell extends ConsumerWidget {
         onTap: () {
           Navigator.of(context).pop();
           if (location == path) return;
-          final index = _tabs.indexOf(path);
-          if (index >= 0 && navigationShell != null) {
-            context.go(path);
-          } else {
-            context.push(path);
-          }
+          context.go(path);
         },
       ),
     );

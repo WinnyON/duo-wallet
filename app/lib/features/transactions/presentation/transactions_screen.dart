@@ -41,7 +41,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     _dates = start != null && end != null && !end.isBefore(start)
         ? DateTimeRange(
             start: DateUtils.dateOnly(start), end: DateUtils.dateOnly(end))
-        : transactionPeriod(DateTime.now(), TransactionPeriod.month);
+        : rollingTransactionPeriod(DateTime.now(), TransactionPeriod.month);
     if (widget.view != null) _selectedView = widget.view!;
     _page = 0;
   }
@@ -133,7 +133,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     void reset() => setState(() {
           _page = 0;
           _search.clear();
-          _dates = transactionPeriod(DateTime.now(), TransactionPeriod.month);
+          _dates =
+              rollingTransactionPeriod(DateTime.now(), TransactionPeriod.month);
         });
     final text = Theme.of(context).textTheme;
     final duo = context.duo;
@@ -1452,29 +1453,145 @@ class _QuickAddTransactionSheetState
                             if (_scope == Scope.together &&
                                 partner.isNotEmpty) ...[
                               const SizedBox(height: 10),
-                              DuoWell(
-                                padding: const EdgeInsets.fromLTRB(
-                                    14, 12, 14, 4),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Text(
-                                      '${db.findProfile(me)?.displayName ?? l10n.viewIndividual}: $_mySplitPct% / ${db.findProfile(partner)?.displayName ?? l10n.partnerPersonalAccount}: ${100 - _mySplitPct}%',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleSmall,
+                              ValueListenableBuilder<TextEditingValue>(
+                                valueListenable: _amountCtrl,
+                                builder: (context, amountVal, _) {
+                                  final myName =
+                                      db.findProfile(me)?.displayName ??
+                                          l10n.viewIndividual;
+                                  final partnerName =
+                                      db.findProfile(partner)?.displayName ??
+                                          l10n.partnerPersonalAccount;
+                                  final parsed =
+                                      parsePositiveAmount(amountVal.text);
+                                  final totalMinor = parsed == null
+                                      ? 0
+                                      : Money.fromMajor(parsed, _currency)
+                                          .amountMinor;
+                                  final split = totalMinor > 0
+                                      ? calculatePercentageSplit(
+                                          amountMinor: totalMinor,
+                                          baseAmountMinor: totalMinor,
+                                          userA: me,
+                                          userB: partner,
+                                          pctA: _mySplitPct,
+                                        )
+                                      : null;
+                                  final myAmountText = split == null
+                                      ? '—'
+                                      : Money(split.sharesMinor[me]!, _currency)
+                                          .format(locale: locale);
+                                  final partnerAmountText = split == null
+                                      ? '—'
+                                      : Money(split.sharesMinor[partner]!,
+                                              _currency)
+                                          .format(locale: locale);
+                                  final large = MediaQuery.textScalerOf(context)
+                                          .scale(14) >
+                                      20;
+                                  final text = Theme.of(context).textTheme;
+                                  final duo = context.duo;
+                                  Widget shareBlock(
+                                    String name,
+                                    int pct,
+                                    String amount,
+                                    CrossAxisAlignment align,
+                                    Key amountKey,
+                                  ) =>
+                                      Column(
+                                        crossAxisAlignment: align,
+                                        children: [
+                                          Text(
+                                            '$name · $pct%',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: text.labelMedium?.copyWith(
+                                              color: duo.muted,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            alignment:
+                                                align == CrossAxisAlignment.end
+                                                    ? Alignment.centerRight
+                                                    : Alignment.centerLeft,
+                                            child: Text(
+                                              amount,
+                                              key: amountKey,
+                                              style: text.titleSmall?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures()
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      );
+                                  return DuoWell(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        14, 12, 14, 4),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        if (large) ...[
+                                          shareBlock(
+                                            myName,
+                                            _mySplitPct,
+                                            myAmountText,
+                                            CrossAxisAlignment.start,
+                                            const ValueKey('split-my-amount'),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          shareBlock(
+                                            partnerName,
+                                            100 - _mySplitPct,
+                                            partnerAmountText,
+                                            CrossAxisAlignment.start,
+                                            const ValueKey(
+                                                'split-partner-amount'),
+                                          ),
+                                        ] else
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: shareBlock(
+                                                  myName,
+                                                  _mySplitPct,
+                                                  myAmountText,
+                                                  CrossAxisAlignment.start,
+                                                  const ValueKey(
+                                                      'split-my-amount'),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: shareBlock(
+                                                  partnerName,
+                                                  100 - _mySplitPct,
+                                                  partnerAmountText,
+                                                  CrossAxisAlignment.end,
+                                                  const ValueKey(
+                                                      'split-partner-amount'),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        Slider(
+                                            value: _mySplitPct.toDouble(),
+                                            min: 0,
+                                            max: 100,
+                                            divisions: 20,
+                                            label: '$_mySplitPct%',
+                                            onChanged: (v) => setState(() =>
+                                                _mySplitPct = v.round())),
+                                      ],
                                     ),
-                                    Slider(
-                                        value: _mySplitPct.toDouble(),
-                                        min: 0,
-                                        max: 100,
-                                        divisions: 20,
-                                        label: '$_mySplitPct%',
-                                        onChanged: (v) => setState(
-                                            () => _mySplitPct = v.round())),
-                                  ],
-                                ),
+                                  );
+                                },
                               ),
                             ],
                           ],

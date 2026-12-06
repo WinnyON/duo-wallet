@@ -26,7 +26,8 @@ class StatsScreen extends ConsumerStatefulWidget {
 
 class _StatsScreenState extends ConsumerState<StatsScreen> {
   ExpenseView _view = ExpenseView.together;
-  ReportingRange _range = ReportingRange.allTime;
+  ReportingRange _range = ReportingRange.month;
+  bool _upToToday = true;
   int _year = DateTime.now().year, _month = DateTime.now().month;
   bool _bars = false;
   DateTime? _selectedPeriodStart;
@@ -44,7 +45,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   String _bucketLabel(CashFlowBucket bucket, String locale) => switch (_range) {
         ReportingRange.allTime => '${bucket.start.year}',
         ReportingRange.year => DateFormat.yMMMM(locale).format(bucket.start),
-        ReportingRange.month => DateFormat.yMMMd(locale).format(bucket.start),
+        ReportingRange.month ||
+        ReportingRange.week =>
+          DateFormat.yMMMd(locale).format(bucket.start),
       };
 
   Color _parseColor(String hex, Color fallback) {
@@ -85,8 +88,14 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         month: _month,
         view: _view,
         meId: meId,
-        now: now);
+        now: now,
+        upToToday: _upToToday);
     final rangeStart = buckets.first.start, rangeEnd = buckets.last.end;
+    final displayEnd =
+        (_upToToday || _range == ReportingRange.week) &&
+                rangeEnd.subtract(const Duration(days: 1)).isAfter(now)
+            ? DateUtils.dateOnly(now)
+            : rangeEnd.subtract(const Duration(days: 1));
     final txns = visible
         .where((t) =>
             !t.occurredOn.isBefore(rangeStart) &&
@@ -167,7 +176,8 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         l10n.t('Yearly Cash-Flow Trend', 'Éves pénzmozgás trend'),
       ReportingRange.year =>
         l10n.t('Monthly Cash-Flow Trend', 'Havi pénzmozgás trend'),
-      ReportingRange.month =>
+      ReportingRange.month ||
+      ReportingRange.week =>
         l10n.t('Daily Cash-Flow Trend', 'Napi pénzmozgás trend'),
     };
 
@@ -185,69 +195,122 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             for (final option in ReportingRange.values)
               ChoiceChip(
                   label: Text(switch (option) {
-                    ReportingRange.allTime => l10n.t('All time', 'Összes idő'),
-                    ReportingRange.year => l10n.t('Year', 'Év'),
+                    ReportingRange.week => l10n.t('Week', 'Hét'),
                     ReportingRange.month => l10n.t('Month', 'Hónap'),
+                    ReportingRange.year => l10n.t('Year', 'Év'),
+                    ReportingRange.allTime => l10n.t('All time', 'Összes idő'),
                   }),
                   selected: _range == option,
                   onSelected: (_) => setState(() {
                         _range = option;
+                        _upToToday = true;
                         _selectedPeriodStart = null;
                       })),
           ]),
-          if (_range != ReportingRange.allTime) ...[
+          if (_range == ReportingRange.year ||
+              _range == ReportingRange.month) ...[
             const SizedBox(height: 12),
-            Wrap(spacing: 12, runSpacing: 12, children: [
-              SizedBox(
-                  width: 140,
-                  child: DropdownButtonFormField<int>(
-                      key: const ValueKey('statistics-year'),
-                      initialValue: _year,
-                      isExpanded: true,
-                      decoration:
-                          InputDecoration(labelText: l10n.t('Year', 'Év')),
-                      items: years
-                          .map((y) =>
-                              DropdownMenuItem(value: y, child: Text('$y')))
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() {
-                            _year = value;
-                            _selectedPeriodStart = null;
-                          });
-                        }
-                      })),
-              if (_range == ReportingRange.month)
-                SizedBox(
-                    width: 180,
-                    child: DropdownButtonFormField<int>(
+            Builder(builder: (context) {
+              final yearDropdown = DropdownButtonFormField<int?>(
+                  key: ValueKey(
+                      'statistics-year-field-${_range.name}-$_upToToday'),
+                  initialValue: _upToToday ? null : _year,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: l10n.t('Year', 'Év')),
+                  items: [
+                    DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text(l10n.t('Latest', 'Legutóbbi'),
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                    for (final y in years)
+                      DropdownMenuItem<int?>(value: y, child: Text('$y')),
+                  ],
+                  onChanged: (value) {
+                    setState(() {
+                      if (value == null) {
+                        _upToToday = true;
+                        _year = now.year;
+                        _month = now.month;
+                      } else {
+                        _upToToday = false;
+                        _year = value;
+                      }
+                      _selectedPeriodStart = null;
+                    });
+                  });
+              final monthDropdown = DropdownButtonFormField<int?>(
+                  key: ValueKey('statistics-month-field-$_upToToday'),
+                  initialValue: _upToToday ? null : _month,
+                  isExpanded: true,
+                  decoration:
+                      InputDecoration(labelText: l10n.t('Month', 'Hónap')),
+                  items: [
+                    DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text(l10n.t('Latest', 'Legutóbbi'),
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                    for (var i = 0; i < 12; i++)
+                      DropdownMenuItem<int?>(
+                          value: i + 1,
+                          child: Text(DateFormat.MMMM(localeStr)
+                              .format(DateTime(2000, i + 1)))),
+                  ],
+                  onChanged: (value) {
+                    setState(() {
+                      if (value == null) {
+                        _upToToday = true;
+                        _year = now.year;
+                        _month = now.month;
+                      } else {
+                        _upToToday = false;
+                        _month = value;
+                      }
+                      _selectedPeriodStart = null;
+                    });
+                  });
+              if (_range == ReportingRange.year) {
+                return SizedBox(
+                    key: const ValueKey('statistics-year'),
+                    width: 160,
+                    child: yearDropdown);
+              }
+              final large = MediaQuery.textScalerOf(context).scale(14) > 20;
+              if (large) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    KeyedSubtree(
+                        key: const ValueKey('statistics-year'),
+                        child: yearDropdown),
+                    const SizedBox(height: 10),
+                    KeyedSubtree(
                         key: const ValueKey('statistics-month'),
-                        initialValue: _month,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                            labelText: l10n.t('Month', 'Hónap')),
-                        items: List.generate(
-                            12,
-                            (i) => DropdownMenuItem(
-                                value: i + 1,
-                                child: Text(DateFormat.MMMM(localeStr)
-                                    .format(DateTime(2000, i + 1))))),
-                        onChanged: (value) {
-                          if (value != null) {
-                            setState(() {
-                              _month = value;
-                              _selectedPeriodStart = null;
-                            });
-                          }
-                        })),
-            ]),
+                        child: monthDropdown),
+                  ],
+                );
+              }
+              return Row(children: [
+                Expanded(
+                    flex: 2,
+                    child: KeyedSubtree(
+                        key: const ValueKey('statistics-year'),
+                        child: yearDropdown)),
+                const SizedBox(width: 10),
+                Expanded(
+                    flex: 3,
+                    child: KeyedSubtree(
+                        key: const ValueKey('statistics-month'),
+                        child: monthDropdown)),
+              ]);
+            }),
           ],
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.only(left: 2, bottom: 8),
             child: Text(
-              '${DateFormat.yMMMd(localeStr).format(rangeStart)} – ${DateFormat.yMMMd(localeStr).format(rangeEnd.subtract(const Duration(days: 1)))} • HUF',
+              '${DateFormat.yMMMd(localeStr).format(rangeStart)} – ${DateFormat.yMMMd(localeStr).format(displayEnd)} • HUF',
               style: textTheme.bodySmall,
             ),
           ),
@@ -285,7 +348,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           ),
           const SizedBox(height: 14),
 
-          // 1. Spend Overview + Continuous Trading Line Chart + DuoWell Summary Metrics
+          // 1. Spend Overview + Interactive Chart + DuoWell Summary Metrics
           DuoSection(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,7 +386,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 const SizedBox(height: 14),
                 _CashFlowChart(
                     key: ValueKey(
-                        'cash-flow-${_range.name}-$_year-$_month-${_view.name}-$_bars'),
+                        'cash-flow-${_range.name}-$_upToToday-$_year-$_month-${_view.name}-$_bars'),
                     buckets: buckets,
                     range: _range,
                     bars: _bars,
@@ -331,64 +394,17 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     hideAmounts: hideAmounts,
                     expenseLabel: l10n.expense,
                     incomeLabel: l10n.income,
+                    viewEntriesLabel:
+                        l10n.t('View entries', 'Tételek megtekintése'),
+                    closeLabel: l10n.t('Close', 'Bezárás'),
+                    selectedIndex: pickedIndex,
+                    bucketTitle: (b) => _bucketLabel(b, localeStr),
                     onSelect: (index) => setState(
-                        () => _selectedPeriodStart = buckets[index].start)),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<int>(
-                  key: ValueKey(
-                      'bucket-selector-${_range.name}-$_year-$_month-${_view.name}-${pickedIndex ?? 'none'}'),
-                  initialValue: pickedIndex,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                      labelText: l10n.t('Period details', 'Időszak részletei')),
-                  hint: Text(
-                      l10n.t('Select a period or tap the chart',
-                          'Válassz időszakot vagy érintsd meg a diagramot'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
-                  items: [
-                    for (var i = 0; i < buckets.length; i++)
-                      DropdownMenuItem(
-                          value: i,
-                          child: Text(_bucketLabel(buckets[i], localeStr)))
-                  ],
-                  onChanged: (index) {
-                    if (index != null) {
-                      setState(
-                          () => _selectedPeriodStart = buckets[index].start);
-                    }
-                  },
-                ),
-                if (selected != null) ...[
-                  const SizedBox(height: 12),
-                  DuoWell(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(_bucketLabel(selected, localeStr),
-                            style: textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 6),
-                        Text(
-                            '${l10n.expense}: ${Money(selected.expenseMinor).format(locale: localeStr, hideAmounts: hideAmounts)}'),
-                        Text(
-                            '${l10n.income}: ${Money(selected.incomeMinor).format(locale: localeStr, hideAmounts: hideAmounts)}'),
-                        Text(
-                            '${l10n.t('Balance', 'Egyenleg')}: ${Money(selected.balanceMinor).format(locale: localeStr, hideAmounts: hideAmounts)}'),
-                        const SizedBox(height: 10),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: OutlinedButton.icon(
-                              onPressed: () => _openEntries(selected),
-                              icon: const Icon(Icons.receipt_long_outlined,
-                                  size: 18),
-                              label: Text(l10n.t(
-                                  'View entries', 'Tételek megtekintése'))),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                        () => _selectedPeriodStart = buckets[index].start),
+                    onClearSelection: () =>
+                        setState(() => _selectedPeriodStart = null),
+                    onViewEntries:
+                        selected == null ? null : () => _openEntries(selected)),
                 const SizedBox(height: 14),
                 DuoWell(
                   padding:
@@ -739,21 +755,32 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 }
 
 class _CashFlowChart extends StatelessWidget {
-  const _CashFlowChart(
-      {super.key,
-      required this.buckets,
-      required this.range,
-      required this.bars,
-      required this.locale,
-      required this.hideAmounts,
-      required this.expenseLabel,
-      required this.incomeLabel,
-      required this.onSelect});
+  const _CashFlowChart({
+    super.key,
+    required this.buckets,
+    required this.range,
+    required this.bars,
+    required this.locale,
+    required this.hideAmounts,
+    required this.expenseLabel,
+    required this.incomeLabel,
+    required this.viewEntriesLabel,
+    required this.closeLabel,
+    required this.selectedIndex,
+    required this.bucketTitle,
+    required this.onSelect,
+    required this.onClearSelection,
+    required this.onViewEntries,
+  });
   final List<CashFlowBucket> buckets;
   final ReportingRange range;
   final bool bars, hideAmounts;
-  final String locale, expenseLabel, incomeLabel;
+  final String locale, expenseLabel, incomeLabel, viewEntriesLabel, closeLabel;
+  final int? selectedIndex;
+  final String Function(CashFlowBucket) bucketTitle;
   final ValueChanged<int> onSelect;
+  final VoidCallback onClearSelection;
+  final VoidCallback? onViewEntries;
 
   String _shortAxis(double minorValue) {
     if (hideAmounts) return '••';
@@ -772,11 +799,16 @@ class _CashFlowChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final duo = context.duo;
+    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final maxMinor = buckets.fold<int>(1,
         (value, b) => math.max(value, math.max(b.expenseMinor, b.incomeMinor)));
     final maxY = maxMinor * 1.18;
     final stride = (buckets.length / 6).ceil().clamp(1, 10000);
+    final spansMultipleMonths = buckets.length > 1 &&
+        (buckets.first.start.month != buckets.last.start.month ||
+            buckets.first.start.year != buckets.last.start.year);
     final titles = FlTitlesData(
       topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
       rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
@@ -816,16 +848,27 @@ class _CashFlowChart extends StatelessWidget {
                 final label = switch (range) {
                   ReportingRange.allTime => '${date.year}',
                   ReportingRange.year => DateFormat.MMM(locale).format(date),
-                  ReportingRange.month => '${date.day}',
+                  ReportingRange.week => DateFormat.E(locale).format(date),
+                  ReportingRange.month => spansMultipleMonths
+                      ? DateFormat.MMMd(locale).format(date)
+                      : '${date.day}',
                 };
+                final isPicked = selectedIndex == index;
                 return InkWell(
+                    borderRadius: BorderRadius.circular(8),
                     onTap: () => onSelect(index),
                     child: SizedBox(
                         height: 48,
                         child: Center(
                             child: Text(label,
-                                style: text.labelSmall
-                                    ?.copyWith(color: duo.info)))));
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelSmall?.copyWith(
+                                  color: isPicked ? scheme.primary : duo.info,
+                                  fontWeight: isPicked
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                )))));
               })),
     );
     final grid = FlGridData(
@@ -836,6 +879,8 @@ class _CashFlowChart extends StatelessWidget {
             color: duo.hairline, strokeWidth: 1, dashArray: const [4, 4]));
     String amount(int value) =>
         Money(value).formatCompact(locale: locale, hideAmounts: hideAmounts);
+    String fullAmount(int value) =>
+        Money(value).format(locale: locale, hideAmounts: hideAmounts);
     Widget legend(Color color, String label) =>
         Row(mainAxisSize: MainAxisSize.min, children: [
           Container(
@@ -845,18 +890,158 @@ class _CashFlowChart extends StatelessWidget {
           const SizedBox(width: 6),
           Text(label, style: text.labelSmall),
         ]);
+
+    final selectedBucket = selectedIndex != null &&
+            selectedIndex! >= 0 &&
+            selectedIndex! < buckets.length
+        ? buckets[selectedIndex!]
+        : null;
+
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Wrap(spacing: 20, runSpacing: 8, children: [
         legend(duo.negative, expenseLabel),
         legend(duo.positive, incomeLabel)
       ]),
-      const SizedBox(height: 12),
-      SizedBox(
-          height: 224,
-          child: LayoutBuilder(builder: (context, constraints) {
+      const SizedBox(height: 10),
+      AnimatedSwitcher(
+        duration: reduceMotion ? Duration.zero : Motion.page,
+        switchInCurve: Motion.easeOut,
+        switchOutCurve: Motion.easeOut,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.96, end: 1.0).animate(animation),
+            alignment: Alignment.bottomCenter,
+            child: child,
+          ),
+        ),
+        child: selectedBucket == null
+            ? const SizedBox.shrink(key: ValueKey('chart-popup-empty'))
+            : Container(
+                key: ValueKey('chart-selected-popup-${selectedBucket.start}'),
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                decoration: BoxDecoration(
+                  color: duo.heroSurface,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.16),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            bucketTitle(selectedBucket),
+                            style: text.labelLarge?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        IconButton(
+                          key: const ValueKey('chart-popup-close'),
+                          onPressed: onClearSelection,
+                          tooltip: closeLabel,
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                              minWidth: 32, minHeight: 32),
+                          icon: const Icon(Icons.close,
+                              size: 16, color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                  color: duo.negative, shape: BoxShape.circle)),
+                          const SizedBox(width: 5),
+                          Text(
+                            '$expenseLabel: ${fullAmount(selectedBucket.expenseMinor)}',
+                            style: text.bodySmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ],
+                            ),
+                          ),
+                        ]),
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                  color: duo.positive, shape: BoxShape.circle)),
+                          const SizedBox(width: 5),
+                          Text(
+                            '$incomeLabel: ${fullAmount(selectedBucket.incomeMinor)}',
+                            style: text.bodySmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ],
+                            ),
+                          ),
+                        ]),
+                        if (onViewEntries != null)
+                          OutlinedButton.icon(
+                            key: const ValueKey('chart-view-entries'),
+                            onPressed: onViewEntries,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              backgroundColor:
+                                  Colors.white.withValues(alpha: 0.12),
+                              side: BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.28)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
+                              minimumSize: const Size(0, 34),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              textStyle: text.labelMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            icon: const Icon(Icons.receipt_long_outlined,
+                                size: 15),
+                            label: Text(viewEntriesLabel),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(right: 12),
+        child: SizedBox(
+            height: 224,
+            child: LayoutBuilder(builder: (context, constraints) {
             if (bars) {
               final rodWidth =
-                  (constraints.maxWidth / buckets.length / 4).clamp(2.0, 12.0);
+                  (constraints.maxWidth / buckets.length / 4).clamp(2.5, 12.0);
               return BarChart(
                   BarChartData(
                     minY: 0,
@@ -868,18 +1053,37 @@ class _CashFlowChart extends StatelessWidget {
                       for (var i = 0; i < buckets.length; i++)
                         BarChartGroupData(x: i, barsSpace: 2, barRods: [
                           BarChartRodData(
-                              toY: buckets[i].expenseMinor.toDouble(),
-                              color: duo.negative,
-                              width: rodWidth,
-                              borderRadius: BorderRadius.circular(2)),
+                            toY: buckets[i].expenseMinor.toDouble(),
+                            color: duo.negative,
+                            width: rodWidth,
+                            borderRadius: BorderRadius.circular(2),
+                            backDrawRodData: BackgroundBarChartRodData(
+                              show: true,
+                              toY: maxY,
+                              color: selectedIndex == i
+                                  ? scheme.primary.withValues(alpha: 0.12)
+                                  : Colors.transparent,
+                            ),
+                          ),
                           BarChartRodData(
-                              toY: buckets[i].incomeMinor.toDouble(),
-                              color: duo.positive,
-                              width: rodWidth,
-                              borderRadius: BorderRadius.circular(2)),
+                            toY: buckets[i].incomeMinor.toDouble(),
+                            color: duo.positive,
+                            width: rodWidth,
+                            borderRadius: BorderRadius.circular(2),
+                            backDrawRodData: BackgroundBarChartRodData(
+                              show: true,
+                              toY: maxY,
+                              color: selectedIndex == i
+                                  ? scheme.primary.withValues(alpha: 0.12)
+                                  : Colors.transparent,
+                            ),
+                          ),
                         ])
                     ],
                     barTouchData: BarTouchData(
+                        handleBuiltInTouches: true,
+                        touchExtraThreshold:
+                            const EdgeInsets.symmetric(horizontal: 6, vertical: 16),
                         touchCallback: (event, response) {
                           if (event is FlTapUpEvent && response?.spot != null) {
                             onSelect(response!.spot!.touchedBarGroupIndex);
@@ -891,31 +1095,44 @@ class _CashFlowChart extends StatelessWidget {
                           fitInsideVertically: true,
                           getTooltipItem: (group, groupIndex, rod, rodIndex) =>
                               BarTooltipItem(
-                                  '$expenseLabel: ${amount(buckets[groupIndex].expenseMinor)}\n$incomeLabel: ${amount(buckets[groupIndex].incomeMinor)}',
+                                  '${bucketTitle(buckets[groupIndex])}\n$expenseLabel: ${amount(buckets[groupIndex].expenseMinor)}\n$incomeLabel: ${amount(buckets[groupIndex].incomeMinor)}',
                                   const TextStyle(
                                       color: Colors.white, fontSize: 12)),
                         )),
                   ),
                   swapAnimationDuration: Duration.zero);
             }
-            LineChartBarData series(bool income) => LineChartBarData(
-                  spots: [
-                    for (var i = 0; i < buckets.length; i++)
-                      FlSpot(
-                          i.toDouble(),
-                          (income
-                                  ? buckets[i].incomeMinor
-                                  : buckets[i].expenseMinor)
-                              .toDouble())
-                  ],
-                  color: income ? duo.positive : duo.negative,
-                  barWidth: 2.5,
-                  dotData: const FlDotData(show: true),
-                  isCurved: false,
-                  belowBarData: BarAreaData(
-                      show: !income,
-                      color: duo.negative.withValues(alpha: .08)),
-                );
+            LineChartBarData series(bool income) {
+              final lineColor = income ? duo.positive : duo.negative;
+              return LineChartBarData(
+                spots: [
+                  for (var i = 0; i < buckets.length; i++)
+                    FlSpot(
+                        i.toDouble(),
+                        (income
+                                ? buckets[i].incomeMinor
+                                : buckets[i].expenseMinor)
+                            .toDouble())
+                ],
+                color: lineColor,
+                barWidth: 2.5,
+                dotData: FlDotData(
+                  show: true,
+                  getDotPainter: (spot, percent, barData, index) =>
+                      FlDotCirclePainter(
+                    radius: selectedIndex == index ? 5.5 : 3.2,
+                    color: lineColor,
+                    strokeWidth: selectedIndex == index ? 2 : 0,
+                    strokeColor: Colors.white,
+                  ),
+                ),
+                isCurved: false,
+                belowBarData: BarAreaData(
+                    show: !income,
+                    color: duo.negative.withValues(alpha: .08)),
+              );
+            }
+
             return LineChart(
                 LineChartData(
                   minX: buckets.length == 1 ? -.5 : 0,
@@ -927,8 +1144,20 @@ class _CashFlowChart extends StatelessWidget {
                   titlesData: titles,
                   gridData: grid,
                   borderData: FlBorderData(show: false),
+                  extraLinesData: selectedIndex == null
+                      ? const ExtraLinesData()
+                      : ExtraLinesData(verticalLines: [
+                          VerticalLine(
+                            x: selectedIndex!.toDouble(),
+                            color: scheme.primary.withValues(alpha: 0.45),
+                            strokeWidth: 1.5,
+                            dashArray: const [4, 3],
+                          ),
+                        ]),
                   lineBarsData: [series(false), series(true)],
                   lineTouchData: LineTouchData(
+                      handleBuiltInTouches: true,
+                      touchSpotThreshold: 24,
                       touchCallback: (event, response) {
                         if (event is FlTapUpEvent &&
                             response?.lineBarSpots?.isNotEmpty == true) {
@@ -939,16 +1168,20 @@ class _CashFlowChart extends StatelessWidget {
                         getTooltipColor: (_) => duo.heroSurface,
                         fitInsideHorizontally: true,
                         fitInsideVertically: true,
-                        getTooltipItems: (spots) => spots
-                            .map((spot) => LineTooltipItem(
-                                '${spot.barIndex == 0 ? expenseLabel : incomeLabel}: ${amount(spot.y.round())}',
-                                const TextStyle(
-                                    color: Colors.white, fontSize: 12)))
-                            .toList(),
+                        getTooltipItems: (spots) {
+                          return [
+                            for (var i = 0; i < spots.length; i++)
+                              LineTooltipItem(
+                                  '${i == 0 && spots[i].spotIndex >= 0 && spots[i].spotIndex < buckets.length ? '${bucketTitle(buckets[spots[i].spotIndex])}\n' : ''}${spots[i].barIndex == 0 ? expenseLabel : incomeLabel}: ${amount(spots[i].y.round())}',
+                                  const TextStyle(
+                                      color: Colors.white, fontSize: 12)),
+                          ];
+                        },
                       )),
                 ),
                 duration: Duration.zero);
           })),
+      ),
     ]);
   }
 }

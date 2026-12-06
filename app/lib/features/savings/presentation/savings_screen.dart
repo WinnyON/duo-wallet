@@ -496,7 +496,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                                 calcProjection.finalBalanceMinor <= 0
                             ? null
                             : _createdScenario == scenario
-                                ? () => context.push('/goals?scope=personal')
+                                ? () => context.go('/goals?scope=personal')
                                 : () async {
                                     setState(() => _reviewing = true);
                                     final name = TextEditingController(

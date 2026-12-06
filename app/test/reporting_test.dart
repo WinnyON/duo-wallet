@@ -242,6 +242,20 @@ void main() {
     await tester.pumpAndSettle();
     container.read(appRouterProvider).go('/stats');
     await tester.pumpAndSettle();
+    // Period details dropdown should no longer exist
+    expect(find.text('Period details'), findsNothing);
+    // Defaults to Month (up to today), not a single day
+    expect(
+        tester
+            .widget<LineChart>(find.byType(LineChart))
+            .data
+            .lineBarsData
+            .first
+            .spots
+            .length,
+        greaterThanOrEqualTo(28));
+    // Switch to All time -> 2 recorded years (2023, 2024)
+    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'All time'));
     expect(
         tester
             .widget<LineChart>(find.byType(LineChart))
@@ -262,27 +276,26 @@ void main() {
     expect(line.data.lineBarsData.first.dotData.show, isTrue);
     final touched = [
       TouchLineBarSpot(
-          line.data.lineBarsData[0], 0, line.data.lineBarsData[0].spots[1], 0),
+          line.data.lineBarsData[0], 0, line.data.lineBarsData[0].spots[1], 1),
       TouchLineBarSpot(
-          line.data.lineBarsData[1], 1, line.data.lineBarsData[1].spots[1], 0),
+          line.data.lineBarsData[1], 1, line.data.lineBarsData[1].spots[1], 1),
     ];
     final tips =
         line.data.lineTouchData.touchTooltipData.getTooltipItems(touched);
     expect(tips.first!.text, contains('Expense'));
     expect(tips.last!.text, contains('Income'));
+    // Tapping February opens the persistent popup with View entries button
     line.data.lineTouchData.touchCallback!(
         FlTapUpEvent(TapUpDetails(kind: PointerDeviceKind.touch)),
         LineTouchResponse(touched));
     await tester.pumpAndSettle();
+    expect(find.text('February 2024'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chart-view-entries')), findsOneWidget);
+    // Switching to bar chart preserves the selected period popup
     await tapVisible(tester, find.byIcon(Icons.bar_chart));
     expect(tester.widget<BarChart>(find.byType(BarChart)).data.barGroups.length,
         12);
-    final detail = find.byWidgetPredicate((w) =>
-        w is DropdownButtonFormField<int> &&
-        w.key.toString().contains('bucket-selector'));
-    await tapVisible(tester, detail);
-    await tester.tap(find.text('February 2024').last);
-    await tester.pumpAndSettle();
+    expect(find.text('February 2024'), findsOneWidget);
     await tapVisible(
         tester, find.widgetWithText(OutlinedButton, 'View entries'));
     expect(container.read(appRouterProvider).state.uri.queryParameters['from'],
@@ -304,9 +317,14 @@ void main() {
     await tester.scrollUntilVisible(find.text('Entry feb-income'), 400,
         scrollable: find.byType(Scrollable).first);
     expect(find.text('Entry march-expense'), findsNothing);
-    container.read(appRouterProvider).go('/stats');
+    // Going back from drilled-in entries returns to Statistics (not Home!)
+    AppShell.goBackOrHome(tester.element(find.byType(Scaffold).last));
     await tester.pumpAndSettle();
+    expect(container.read(appRouterProvider).state.uri.path, '/stats');
     await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Month'));
+    await tapVisible(tester, find.byKey(const ValueKey('statistics-year')));
+    await tester.tap(find.text('2024').last);
+    await tester.pumpAndSettle();
     final month = find.byKey(const ValueKey('statistics-month'));
     await tapVisible(tester, month);
     tester
@@ -349,8 +367,8 @@ void main() {
       container.read(appRouterProvider).go('/stats');
       await tester.pumpAndSettle();
       for (final label in locale == 'en'
-          ? ['Year', 'Month', 'All time']
-          : ['Év', 'Hónap', 'Összes idő']) {
+          ? ['Week', 'Year', 'Month', 'All time']
+          : ['Hét', 'Év', 'Hónap', 'Összes idő']) {
         await tapVisible(tester, find.widgetWithText(ChoiceChip, label));
         for (final icon in [Icons.bar_chart, Icons.show_chart]) {
           await tapVisible(tester, find.byIcon(icon));

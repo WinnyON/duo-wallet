@@ -1,3 +1,18 @@
+# Android v1.0.0-beta.13
+
+Improves date filtering, back navigation, Statistics chart interactions, and partner expense splitting:
+
+- **Rolling up-to-today date ranges:** Transactions and Statistics now default to the most up-to-date whole month ending today (and support whole-week and whole-year windows up to today), with a range-highlighted month calendar in Select Period instead of a single-day marker.
+- **True previous-page back navigation:** Tracks navigation history across bottom tabs, drawer routes, and Statistics-to-Entries drilldowns so pressing Back returns to the previous screen rather than jumping straight to Home.
+- **Interactive Statistics chart:** Removes the bulky Period Details dropdown; hovering/holding keeps live value tooltips, while tapping any day, month, or year pins a compact floating popup showing values and a **View entries** button alongside a column/line highlight.
+- **Live split amounts:** Shared expense forms (Quick Add Transaction and Recurring Rules) now calculate and display exact per-person monetary amounts alongside each partner's percentage in real time.
+- **New app launcher icon:** Replaced the legacy red launcher icon with a new obsidian-navy interlocking glass rings icon across all Android adaptive and legacy mipmap densities.
+
+- Static analysis clean (`flutter analyze`: 0 issues). 91 tests passed, with one opt-in live-backend test skipped.
+- Version code 13 (`1.0.0-beta.13+13`), application ID `com.duowallet.app`; signed with existing release certificate (`461e7e571415bb4e25d21c05ea062937a41a6f8721ae056b4340f64ac872c72c`) and production configuration.
+- APK SHA-256: `257c2992aa2a15034252b57da66cf6d3a3f87d847e2472a58060458e16b2c8f2`.
+- Physical-device installation and live sync still require user verification.
+
 # Android v1.0.0-beta.12
 
 Replaces monogram brand badges with 185 real official bank and merchant logos bundled offline (`app/assets/brands/*.png`) so every account, transaction, and recurring bill renders crisp authentic brand marks with zero network dependency.

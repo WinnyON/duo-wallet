@@ -281,4 +281,70 @@ void main() {
     expect(db.findProfile(id)!.displayName, previous);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('back navigation returns to previous screen instead of Home',
+      (tester) async {
+    final container = await mountApp(tester);
+    final router = container.read(appRouterProvider);
+    // Home -> Accounts -> Stats -> Settings -> Back should unwind in reverse order
+    router.go('/accounts');
+    await tester.pumpAndSettle();
+    router.go('/stats');
+    await tester.pumpAndSettle();
+    router.go('/settings');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/stats');
+
+    AppShell.goBackOrHome(tester.element(find.byType(Scaffold).last));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/accounts');
+
+    AppShell.goBackOrHome(tester.element(find.byType(Scaffold).last));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'partner split displays live calculated amounts alongside percentages',
+      (tester) async {
+    final container = await mountApp(tester);
+    container.read(appRouterProvider).go('/transactions');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+
+    // Select Sam Personal Card so Together scope + split slider is active
+    final amountField = find.widgetWithText(TextFormField, 'Amount');
+    await tester.enterText(amountField, '10000');
+    await tester.pumpAndSettle();
+
+    final accountDropdown = find.widgetWithText(
+        DropdownButtonFormField<String>, 'Account');
+    await tester.ensureVisible(accountDropdown);
+    await tester.tap(accountDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Sam Personal Card').last);
+    await tester.pumpAndSettle();
+
+    final myAmount = find.byKey(const ValueKey('split-my-amount'));
+    final partnerAmount = find.byKey(const ValueKey('split-partner-amount'));
+    await tester.ensureVisible(myAmount);
+    await tester.pumpAndSettle();
+    // Default 50/50 split of 10,000 Ft -> 5,000 Ft each
+    expect(tester.widget<Text>(myAmount).data, '5,000 Ft');
+    expect(tester.widget<Text>(partnerAmount).data, '5,000 Ft');
+
+    // Change split to 60/40 and verify live calculated amounts update
+    final slider = find.byType(Slider);
+    await tester.ensureVisible(slider);
+    tester.widget<Slider>(slider).onChanged!(60);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(myAmount).data, '6,000 Ft');
+    expect(tester.widget<Text>(partnerAmount).data, '4,000 Ft');
+    expect(tester.takeException(), isNull);
+  });
 }

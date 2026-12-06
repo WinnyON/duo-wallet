@@ -654,7 +654,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                   .format(locale: locale, hideAmounts: hideAmounts),
               trailing: Icon(Icons.chevron_right_rounded,
                   size: 18, color: duo.muted),
-              onTap: () => context.push('/accounts/${account.id}'),
+              onTap: () => context.go('/accounts/${account.id}'),
             ),
             if (account.type == AccountType.investment)
               Padding(

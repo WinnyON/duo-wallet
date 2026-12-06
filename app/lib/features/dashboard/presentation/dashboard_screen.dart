@@ -157,7 +157,7 @@ class DashboardScreen extends ConsumerWidget {
             padding: const EdgeInsets.only(right: 4),
             child: IconButton(
               tooltip: l.t('Profile', 'Profil'),
-              onPressed: () => context.push('/auth'),
+              onPressed: () => context.go('/auth'),
               icon: UserAvatar(
                 avatarType: profile?.avatarType ?? 'initials',
                 avatarUrl: profile?.avatarUrl,
@@ -447,7 +447,7 @@ class DashboardScreen extends ConsumerWidget {
                                 trailing: Icon(Icons.chevron_right_rounded,
                                     size: 18, color: duo.muted),
                                 onTap: () =>
-                                    context.push('/accounts/${account.id}'),
+                                    context.go('/accounts/${account.id}'),
                               );
                             }),
                           ],
